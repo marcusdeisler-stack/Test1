@@ -35,6 +35,21 @@ test('Drei Erzeuger, SENEC liefert Netz und Akku', () => {
   assert.equal(s.grid.id, 'senec');
 });
 
+test('BKW werden zurückgerechnet: Verbrauch bleibt in allen Lagen 1000 W', () => {
+  const cases = [
+    { bkw1: 600, bkw2: 700, pv: 4000, battery: 2500, grid: -1800 }, // Sonne, Akku lädt
+    { bkw1: 600, bkw2: 700, pv: 4000, battery: 0, grid: -4300 }, // Sonne, Akku voll
+    { bkw1: 0, bkw2: 0, pv: 0, battery: -800, grid: 200 }, // abends
+  ];
+  for (const c of cases) {
+    const s = combine([
+      dev('shelly', { pv: c.bkw1 }, { gridOnly: false }), dev('ecoflow', { pv: c.bkw2 }),
+      dev('senec', { pv: c.pv, battery: c.battery, soc: 50, grid: c.grid }),
+    ], NOW);
+    assert.equal(s.load, 1000);
+  }
+});
+
 test('Nacht: Akku und Netz versorgen das Haus', () => {
   const s = combine([dev('shelly', { grid: 250 }), dev('senec', { pv: 0, battery: -750 })], NOW);
   assert.equal(s.load, 1000);
@@ -82,8 +97,12 @@ test('EcoFlow: Signatur und Werte', () => {
   assert.equal(h.sign, expected);
   assert.deepEqual(ecoflow.parse({ online: true, quota: { powGetPv: 200, powGetPv2: 150 } }), { pv: 350 });
   assert.deepEqual(
-    ecoflow.parse({ online: true, quota: { powGetPvSum: 500, powGetBpCms: -300, cmsBattSoc: 40 } }),
+    ecoflow.parse({ online: true, quota: { powGetPvSum: 500, powGetBpCms: -300, cmsBattSoc: 40 } }, { hasBattery: true }),
     { pv: 500, battery: -300, soc: 40 },
+  );
+  assert.deepEqual(
+    ecoflow.parse({ online: true, quota: { powGetPvSum: 500, powGetBpCms: 0, cmsBattSoc: 0 } }, { hasBattery: false }),
+    { pv: 500 },
   );
   assert.equal(ecoflow.parse({ online: false }).pv, 0);
   assert.throws(() => ecoflow.parse({ online: true, quota: {} }), /PV-Werte/);

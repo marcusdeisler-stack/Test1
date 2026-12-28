@@ -31,7 +31,7 @@ export async function fetchRaw(cfg) {
   return { online: true, quota };
 }
 
-export function parse({ online, quota }) {
+export function parse({ online, quota }, cfg = {}) {
   if (!online) return { pv: 0, note: 'offline, PV mit 0 W gerechnet' };
   const q = quota ?? {};
 
@@ -43,12 +43,12 @@ export function parse({ online, quota }) {
   if (pv === null) throw new Error('keine PV-Werte in der Antwort, "npm run check" zeigt die Rohdaten');
 
   const result = { pv: Math.max(0, pv) };
-  // Nur STREAM-Modelle mit Akku: positiv = lädt, negativ = entlädt.
-  const battery = num(q.powGetBpCms);
-  const soc = num(q.cmsBattSoc);
-  if (battery !== null && (soc !== null || battery !== 0)) {
-    result.battery = battery;
-    result.soc = soc;
+  // Modelle ohne Akku können trotzdem Akkufelder mit 0 melden, daher per Einstellung.
+  // positiv = lädt, negativ = entlädt.
+  if (cfg.hasBattery) {
+    result.battery = num(q.powGetBpCms);
+    result.soc = num(q.cmsBattSoc);
+    if (result.battery === null) throw new Error('Akkuwert fehlt in der Antwort, "npm run check" zeigt die Rohdaten');
   }
   return result;
 }

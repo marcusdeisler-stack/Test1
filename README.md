@@ -39,6 +39,8 @@ SENEC erlaubt laut Nutzerberichten 45.000 Abfragen im Monat. 70 s bleiben darunt
 
 Der Hausverbrauch kann höher sein als in der SENEC-App: Kennt SENEC die Erzeugung von EcoFlow und Shelly nicht, fehlt sie dort im Verbrauch. Voraussetzung für die Berechnung ist, dass beide Anlagen hausseitig vom SENEC-Netzzähler einspeisen.
 
+Hat das STREAM-Modell einen eigenen Akku, bei `ecoflow` `"hasBattery": true` setzen.
+
 Weitere Shelly-Einstellungen:
 
 - `"component": "em1:0"`: nur nötig, wenn der Shelly mehrere einzelne Kanäle misst.

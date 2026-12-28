@@ -14,6 +14,7 @@
       "accessKey": "",
       "secretKey": "",
       "serial": "",
+      "hasBattery": false,
       "baseUrl": "https://api-e.ecoflow.com",
       "intervalSeconds": 30
     },
