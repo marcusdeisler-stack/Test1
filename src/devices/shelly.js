@@ -4,7 +4,7 @@ import { getJson, num } from '../http.js';
  * Leistung aus der Statusantwort lesen. Unterstützt:
  *  - Gen2+ dreiphasig (Pro 3EM, 3EM Gen3):  "em:0".total_act_power
  *  - Gen2+ einphasig / Zwischenstecker:     "em1:N", "pm1:N", "switch:N"
- *  - Gen1 (Shelly 3EM / EM):                total_power bzw. emeters[]
+ *  - Gen1 (3EM / EM / Plug S / 1PM):        total_power, emeters[] bzw. meters[]
  * `component` wählt einen bestimmten Kanal, z. B. "em1:1".
  */
 export function parsePower(status, component) {
@@ -28,9 +28,8 @@ export function parsePower(status, component) {
 
   const gen1 = num(status.total_power);
   if (gen1 !== null) return gen1;
-  if (Array.isArray(status.emeters) && status.emeters.length) {
-    return status.emeters.reduce((sum, e) => sum + (num(e.power) ?? 0), 0);
-  }
+  const meters = status.emeters?.length ? status.emeters : status.meters;
+  if (meters?.length) return meters.reduce((sum, m) => sum + (num(m.power) ?? 0), 0);
   throw new Error('keine Leistungsmessung in der Antwort gefunden');
 }
 
@@ -45,8 +44,10 @@ export async function fetchRaw(cfg) {
 }
 
 export function parse(raw, cfg) {
-  const power = parsePower(raw, cfg.component) * (cfg.invert ? -1 : 1);
-  return cfg.role === 'pv' ? { pv: Math.max(0, power) } : { grid: power };
+  const power = parsePower(raw, cfg.component);
+  // Reine Erzeugungsmessung: Das Vorzeichen hängt nur von der Einbaurichtung ab.
+  if (cfg.role === 'pv') return { pv: Math.abs(power) };
+  return { grid: cfg.invert ? -power : power };
 }
 
 export function validate(cfg) {

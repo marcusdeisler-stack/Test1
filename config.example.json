@@ -5,9 +5,8 @@
       "enabled": true,
       "name": "Shelly",
       "host": "192.168.178.50",
-      "role": "grid",
-      "invert": false,
-      "intervalSeconds": 2
+      "role": "pv",
+      "intervalSeconds": 5
     },
     "ecoflow": {
       "enabled": true,

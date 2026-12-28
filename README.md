@@ -1,6 +1,6 @@
 # Stromfluss
 
-Eine gemeinsame Live-Anzeige für EcoFlow STREAM, Shelly-Zähler und SENEC P4.
+Eine gemeinsame Live-Anzeige für EcoFlow STREAM, Shelly und SENEC P4.
 
     Hausverbrauch = PV gesamt − Akkuladung + Netz
 
@@ -22,18 +22,27 @@ Die App muss auf einem Rechner **im Heimnetz** laufen (Raspberry Pi, NAS, PC), w
 
 | Gerät | Zugang | Takt |
 |---|---|---|
-| Shelly | lokale IP-Adresse; die Anmeldung am Gerät muss ausgeschaltet sein | 2 s |
+| Shelly | lokale IP-Adresse; die Anmeldung am Gerät muss ausgeschaltet sein | 5 s |
 | EcoFlow | Access Key und Secret Key vom EcoFlow-Entwicklerportal (developer-eu.ecoflow.com), Seriennummer aus der App (bei mehreren STREAM-Geräten die des Hauptgeräts) | 30 s |
 | SENEC P4 | kostenloses Abo „SENEC.Connect“ auf developer.senec.com, Schlüssel aus dem Profil | 70 s |
 
 SENEC erlaubt laut Nutzerberichten 45.000 Abfragen im Monat. 70 s bleiben darunter, solange nichts anderes denselben Schlüssel nutzt.
 
-### Wo misst der Shelly?
+### Aufbau
 
-- `"role": "grid"`: am Hausanschluss. Positiv = Bezug, negativ = Einspeisung.
-- `"role": "pv"`: hinter einer eigenen PV-Anlage. Er zählt dann als Erzeuger, den Netzwert liefert SENEC.
-- `"invert": true`: falls das Vorzeichen verkehrt herum ist.
+| Wert | Quelle |
+|---|---|
+| PV 1 | EcoFlow STREAM |
+| PV 2 (zwei Module) | Shelly, misst nur die Erzeugung (`"role": "pv"`) |
+| PV 3, Akku, Netz | SENEC P4 |
+| Hausverbrauch | berechnet aus allen Werten |
+
+Der Hausverbrauch kann höher sein als in der SENEC-App: Kennt SENEC die Erzeugung von EcoFlow und Shelly nicht, fehlt sie dort im Verbrauch. Voraussetzung für die Berechnung ist, dass beide Anlagen hausseitig vom SENEC-Netzzähler einspeisen.
+
+Weitere Shelly-Einstellungen:
+
 - `"component": "em1:0"`: nur nötig, wenn der Shelly mehrere einzelne Kanäle misst.
+- `"role": "grid"`: falls er einmal am Hausanschluss misst (positiv = Bezug, mit `"invert": true` umgekehrt).
 
 Nicht genutzte Geräte mit `"enabled": false` abschalten.
 

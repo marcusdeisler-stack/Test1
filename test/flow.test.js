@@ -24,6 +24,17 @@ test('Überschuss: PV lädt Akku und speist ein', () => {
   assert.equal(s.autarky, 1);
 });
 
+test('Drei Erzeuger, SENEC liefert Netz und Akku', () => {
+  const s = combine([
+    dev('shelly', { pv: 700 }, { gridOnly: false }), dev('ecoflow', { pv: 600 }),
+    dev('senec', { pv: 4000, battery: 2500, soc: 60, grid: -1800 }),
+  ], NOW);
+  assert.equal(s.pv.length, 3);
+  assert.equal(s.pvTotal, 5300);
+  assert.equal(s.load, 1000);
+  assert.equal(s.grid.id, 'senec');
+});
+
 test('Nacht: Akku und Netz versorgen das Haus', () => {
   const s = combine([dev('shelly', { grid: 250 }), dev('senec', { pv: 0, battery: -750 })], NOW);
   assert.equal(s.load, 1000);
@@ -56,7 +67,10 @@ test('Demo-Werte ergeben eine schlüssige Bilanz', () => {
 test('Shelly: Generationen, Rolle und Vorzeichen', () => {
   assert.deepEqual(shelly.parse({ 'em:0': { total_act_power: 101.5 } }, { role: 'grid' }), { grid: 101.5 });
   assert.deepEqual(shelly.parse({ total_power: -20 }, { role: 'grid' }), { grid: -20 });
-  assert.deepEqual(shelly.parse({ 'em:0': { total_act_power: -800 } }, { role: 'pv', invert: true }), { pv: 800 });
+  assert.deepEqual(shelly.parse({ 'em:0': { total_act_power: -800 } }, { role: 'pv' }), { pv: 800 });
+  assert.deepEqual(shelly.parse({ 'switch:0': { apower: 410 } }, { role: 'pv' }), { pv: 410 });
+  assert.deepEqual(shelly.parse({ meters: [{ power: 390 }] }, { role: 'pv' }), { pv: 390 });
+  assert.deepEqual(shelly.parse({ total_power: 5 }, { role: 'grid', invert: true }), { grid: -5 });
   const two = { 'em1:0': { act_power: 5 }, 'em1:1': { act_power: 7 } };
   assert.throws(() => shelly.parse(two, { role: 'grid' }), /component/);
   assert.deepEqual(shelly.parse(two, { role: 'grid', component: 'em1:1' }), { grid: 7 });
