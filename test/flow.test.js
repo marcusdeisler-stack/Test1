@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { combine } from '../src/flow.js';
+import { normalize } from '../src/config.js';
+import { demoDevices } from '../src/demo.js';
+import * as shelly from '../src/devices/shelly.js';
+import * as ecoflow from '../src/devices/ecoflow.js';
+import * as senec from '../src/devices/senec.js';
+
+const NOW = 1_000_000;
+const dev = (id, value, extra = {}) => ({
+  id, name: id, value, updatedAt: NOW, maxAgeMs: 15_000, error: null, gridOnly: id === 'shelly', ...extra,
+});
+
+test('Überschuss: PV lädt Akku und speist ein', () => {
+  const s = combine([
+    dev('shelly', { grid: -1500 }), dev('ecoflow', { pv: 600 }),
+    dev('senec', { pv: 4000, battery: 2500, soc: 60, grid: -1400 }),
+  ], NOW);
+  assert.equal(s.load, 600);
+  assert.equal(s.pvTotal, 4600);
+  assert.equal(s.grid.id, 'shelly');
+  assert.equal(s.autarky, 1);
+});
+
+test('Nacht: Akku und Netz versorgen das Haus', () => {
+  const s = combine([dev('shelly', { grid: 250 }), dev('senec', { pv: 0, battery: -750 })], NOW);
+  assert.equal(s.load, 1000);
+  assert.equal(s.autarky, 0.75);
+});
+
+test('Shelly veraltet: SENEC ersetzt den Netzwert', () => {
+  const s = combine([
+    dev('shelly', { grid: 9999 }, { updatedAt: 0 }), dev('senec', { pv: 0, battery: 0, grid: 300 }),
+  ], NOW);
+  assert.equal(s.grid.id, 'senec');
+  assert.equal(s.load, 300);
+  assert.equal(s.warnings.length, 1);
+});
+
+test('fehlende PV-Quelle: kein falscher Hausverbrauch', () => {
+  const s = combine([dev('shelly', { grid: 100 }), dev('ecoflow', null, { updatedAt: null })], NOW);
+  assert.equal(s.load, null);
+  assert.equal(s.autarky, null);
+});
+
+test('Demo-Werte ergeben eine schlüssige Bilanz', () => {
+  for (let t = 0; t < 240_000; t += 1000) {
+    const s = combine(demoDevices(t), t);
+    assert.ok(s.load >= 200, `load ${s.load}`);
+    assert.ok(s.batteries[0].soc >= 0 && s.batteries[0].soc <= 100);
+  }
+});
+
+test('Shelly: Generationen, Rolle und Vorzeichen', () => {
+  assert.deepEqual(shelly.parse({ 'em:0': { total_act_power: 101.5 } }, { role: 'grid' }), { grid: 101.5 });
+  assert.deepEqual(shelly.parse({ total_power: -20 }, { role: 'grid' }), { grid: -20 });
+  assert.deepEqual(shelly.parse({ 'em:0': { total_act_power: -800 } }, { role: 'pv', invert: true }), { pv: 800 });
+  const two = { 'em1:0': { act_power: 5 }, 'em1:1': { act_power: 7 } };
+  assert.throws(() => shelly.parse(two, { role: 'grid' }), /component/);
+  assert.deepEqual(shelly.parse(two, { role: 'grid', component: 'em1:1' }), { grid: 7 });
+});
+
+test('EcoFlow: Signatur und Werte', () => {
+  const h = ecoflow.signHeaders({ sn: 'X1' }, { accessKey: 'a', secretKey: 's' }, 123456, 99);
+  const expected = createHmac('sha256', 's').update('sn=X1&accessKey=a&nonce=123456&timestamp=99').digest('hex');
+  assert.equal(h.sign, expected);
+  assert.deepEqual(ecoflow.parse({ online: true, quota: { powGetPv: 200, powGetPv2: 150 } }), { pv: 350 });
+  assert.deepEqual(
+    ecoflow.parse({ online: true, quota: { powGetPvSum: 500, powGetBpCms: -300, cmsBattSoc: 40 } }),
+    { pv: 500, battery: -300, soc: 40 },
+  );
+  assert.equal(ecoflow.parse({ online: false }).pv, 0);
+  assert.throws(() => ecoflow.parse({ online: true, quota: {} }), /PV-Werte/);
+});
+
+test('SENEC: Schreibweisen der Felder', () => {
+  const want = { pv: 3000, grid: -500, battery: 1200, soc: 70 };
+  assert.deepEqual(senec.parse([{ battery: { power: 1200, soc: 70 }, meter: { production: 3000, grid_power: -500 } }], {}), want);
+  assert.deepEqual(senec.parse([{ battery: { power: 1200, stateOfCharge: 70 }, meter: { production: 3000, gridPower: -500 } }], {}), want);
+  assert.throws(() => senec.parse([], {}), /fehlt/);
+});
+
+test('Konfiguration: Pflichtfelder und Mindestintervall', () => {
+  assert.throws(() => normalize({ devices: { senec: {} } }), /subscriptionKey/);
+  const c = normalize({ devices: { senec: { subscriptionKey: 'x', intervalSeconds: 5 }, shelly: { enabled: false } } });
+  assert.equal(c.devices.senec.intervalSeconds, 60);
+  assert.equal(c.devices.shelly, undefined);
+});

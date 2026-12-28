@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Stromfluss</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Stromfluss</h1>
+      <span id="demo" hidden>Demo – erfundene Werte</span>
+    </header>
+    <p id="warnings" role="status" hidden></p>
+    <svg id="flow" viewBox="0 0 400 430" role="img" aria-label="Stromfluss zwischen PV, Haus, Netz und Akku"></svg>
+    <dl id="tiles">
+      <div><dt>PV gesamt</dt><dd id="t-pv">–</dd></div>
+      <div><dt id="l-grid">Netz</dt><dd id="t-grid">–</dd></div>
+      <div><dt>Autarkie</dt><dd id="t-aut">–</dd></div>
+    </dl>
+    <ul id="devices" aria-label="Gerätestatus"></ul>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

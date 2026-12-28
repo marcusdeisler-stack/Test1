@@ -1,0 +1,29 @@
+{
+  "port": 8080,
+  "devices": {
+    "shelly": {
+      "enabled": true,
+      "name": "Shelly",
+      "host": "192.168.178.50",
+      "role": "grid",
+      "invert": false,
+      "intervalSeconds": 2
+    },
+    "ecoflow": {
+      "enabled": true,
+      "name": "EcoFlow",
+      "accessKey": "",
+      "secretKey": "",
+      "serial": "",
+      "baseUrl": "https://api-e.ecoflow.com",
+      "intervalSeconds": 30
+    },
+    "senec": {
+      "enabled": true,
+      "name": "SENEC",
+      "subscriptionKey": "",
+      "systemIndex": 0,
+      "intervalSeconds": 70
+    }
+  }
+}

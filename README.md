@@ -1,0 +1,45 @@
+# Stromfluss
+
+Eine gemeinsame Live-Anzeige für EcoFlow STREAM, Shelly-Zähler und SENEC P4.
+
+    Hausverbrauch = PV gesamt − Akkuladung + Netz
+
+## Ausprobieren
+
+Benötigt nur [Node.js](https://nodejs.org) ab Version 20, kein `npm install`.
+
+    npm run demo
+
+Dann <http://localhost:8080> öffnen. Demo-Werte sind erfunden und so gekennzeichnet.
+
+## Mit den eigenen Geräten
+
+Die App muss auf einem Rechner **im Heimnetz** laufen (Raspberry Pi, NAS, PC), weil der Shelly nur dort erreichbar ist.
+
+1. `config.example.json` nach `config.json` kopieren und ausfüllen. Die Datei enthält Zugangsdaten und wird nicht eingecheckt.
+2. `npm run check` zeigt je Gerät die Rohdaten und wie sie ausgewertet werden.
+3. `npm start`, dann am Handy `http://<IP-des-Rechners>:8080` öffnen und „Zum Home-Bildschirm“ wählen.
+
+| Gerät | Zugang | Takt |
+|---|---|---|
+| Shelly | lokale IP-Adresse; die Anmeldung am Gerät muss ausgeschaltet sein | 2 s |
+| EcoFlow | Access Key und Secret Key vom EcoFlow-Entwicklerportal (developer-eu.ecoflow.com), Seriennummer aus der App (bei mehreren STREAM-Geräten die des Hauptgeräts) | 30 s |
+| SENEC P4 | kostenloses Abo „SENEC.Connect“ auf developer.senec.com, Schlüssel aus dem Profil | 70 s |
+
+SENEC erlaubt laut Nutzerberichten 45.000 Abfragen im Monat. 70 s bleiben darunter, solange nichts anderes denselben Schlüssel nutzt.
+
+### Wo misst der Shelly?
+
+- `"role": "grid"`: am Hausanschluss. Positiv = Bezug, negativ = Einspeisung.
+- `"role": "pv"`: hinter einer eigenen PV-Anlage. Er zählt dann als Erzeuger, den Netzwert liefert SENEC.
+- `"invert": true`: falls das Vorzeichen verkehrt herum ist.
+- `"component": "em1:0"`: nur nötig, wenn der Shelly mehrere einzelne Kanäle misst.
+
+Nicht genutzte Geräte mit `"enabled": false` abschalten.
+
+## Grenzen
+
+- SENEC und EcoFlow kommen aus der Cloud und sind älter als der Shelly-Wert. Bei schnellen Lastwechseln weicht der Hausverbrauch bis zur nächsten Abfrage ab.
+- Fehlt eine Quelle, zeigt die App beim Hausverbrauch „–“ statt einer falschen Zahl.
+- Die Seite hat keine Anmeldung. Nicht per Portfreigabe ins Internet stellen, für unterwegs ein VPN nutzen.
+- Die App liest nur, sie steuert nichts.

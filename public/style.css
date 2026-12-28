@@ -1,0 +1,43 @@
+:root {
+  color-scheme: light dark;
+  --page: #f4f4f3; --surface: #ffffff; --text: #191919; --muted: #666666; --track: #dcdcda;
+  --pv: #f47230; --grid: #257de0; --battery: #00b894; --critical: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #101010; --surface: #191919; --text: #efefef; --muted: #9c9c9c; --track: #383838;
+    --pv: #e76624; --grid: #338ced; --battery: #00a888;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.4 system-ui, sans-serif; }
+main {
+  max-width: 540px; margin: 0 auto; display: grid; gap: 12px;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { font-size: 1.25rem; margin: 0; }
+#demo { border: 1px solid var(--muted); border-radius: 6px; padding: 2px 8px; font-size: .8rem; }
+#warnings { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--critical); font-size: .9rem; white-space: pre-line; }
+
+#flow { width: 100%; background: var(--surface); border-radius: 14px; }
+#flow text { fill: var(--text); text-anchor: middle; font-size: 15px; font-weight: 600; }
+#flow text.sub { fill: var(--muted); font-size: 12px; font-weight: 400; }
+#flow text.big { font-size: 22px; }
+.track { stroke: var(--track); stroke-width: 2; }
+.stream { stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1 13; animation: flow var(--speed, 2s) linear infinite; }
+.stream.reverse { animation-direction: reverse; }
+.stream.idle { display: none; }
+.ring { fill: var(--surface); stroke-width: 3; }
+.pv { stroke: var(--pv); } .grid { stroke: var(--grid); } .battery { stroke: var(--battery); }
+.house { stroke: var(--text); }
+@keyframes flow { from { stroke-dashoffset: 56; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .stream { animation: none; } }
+
+#tiles { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#tiles div { background: var(--surface); border-radius: 12px; padding: 10px 12px; }
+dt { color: var(--muted); font-size: .78rem; }
+dd { margin: 2px 0 0; font-size: 1.15rem; font-weight: 600; white-space: nowrap; }
+#devices { list-style: none; margin: 0; padding: 0 4px; font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+#devices strong { color: var(--text); font-weight: 600; }
