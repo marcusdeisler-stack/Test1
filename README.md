@@ -28,6 +28,11 @@ Die App muss auf einem Rechner **im Heimnetz** laufen (Raspberry Pi, NAS, PC), w
 
 SENEC erlaubt laut Nutzerberichten 45.000 Abfragen im Monat. 70 s bleiben darunter, solange nichts anderes denselben Schlüssel nutzt.
 
+### Ansichten
+
+- `/` zeigt den Stromfluss auf dem Bild des Grundstücks. Das Bild liegt als `public/garten.jpg` (1670 × 942) nur auf dem eigenen Gerät und wird nicht eingecheckt. Die Positionen der Karten und Leitungen stehen in `public/haus.js` unter `PLACES`.
+- `/kreise` zeigt die schlichte Ansicht ohne Bild.
+
 ### Dauerbetrieb auf dem NAS (Docker)
 
 Das NAS braucht Docker, bei Synology heißt das Paket „Container Manager“, bei QNAP „Container Station“.

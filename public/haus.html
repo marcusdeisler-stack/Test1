@@ -3,25 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1216">
   <title>Stromfluss</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg">
-  <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/haus.css">
 </head>
-<body class="garden">
+<body>
   <main>
     <header>
       <h1>Stromfluss</h1>
       <span id="demo" hidden>Demo – erfundene Werte</span>
+      <time id="clock"></time>
     </header>
     <p id="warnings" role="status" hidden></p>
     <section id="scene" aria-label="Stromfluss auf dem Grundstück">
-      <img src="/garten.jpg" width="1670" height="942" alt="Grundstück von oben">
+      <img src="/garten.jpg" width="1670" height="942" alt="">
       <svg id="lines" viewBox="0 0 1670 942" aria-hidden="true"></svg>
     </section>
     <dl id="tiles">
-      <div><dt>PV gesamt</dt><dd id="t-pv">–</dd></div>
+      <div><dt>Erzeugung</dt><dd id="t-pv">–</dd></div>
+      <div><dt>Gesamtverbrauch</dt><dd id="t-load">–</dd></div>
       <div><dt id="l-grid">Netz</dt><dd id="t-grid">–</dd></div>
       <div><dt>Autarkie</dt><dd id="t-aut">–</dd></div>
     </dl>

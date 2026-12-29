@@ -6,8 +6,8 @@ import { startPolling } from './poller.js';
 import { demoDevices } from './demo.js';
 
 const FILES = {
-  '/': ['index.html', 'text/html; charset=utf-8'],
-  '/haus': ['haus.html', 'text/html; charset=utf-8'],
+  '/kreise': ['index.html', 'text/html; charset=utf-8'],
+  '/': ['haus.html', 'text/html; charset=utf-8'],
   '/haus.js': ['haus.js', 'text/javascript; charset=utf-8'],
   '/haus.css': ['haus.css', 'text/css; charset=utf-8'],
   '/garten.jpg': ['garten.jpg', 'image/jpeg'], // eigenes Bild, nicht im Repository
