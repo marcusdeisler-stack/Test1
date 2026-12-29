@@ -7,6 +7,10 @@ import { demoDevices } from './demo.js';
 
 const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
+  '/haus': ['haus.html', 'text/html; charset=utf-8'],
+  '/haus.js': ['haus.js', 'text/javascript; charset=utf-8'],
+  '/haus.css': ['haus.css', 'text/css; charset=utf-8'],
+  '/garten.jpg': ['garten.jpg', 'image/jpeg'], // eigenes Bild, nicht im Repository
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
@@ -34,7 +38,12 @@ createServer(async (req, res) => {
   }
   const file = FILES[path];
   if (!file) return res.writeHead(404).end('Nicht gefunden');
-  const content = await readFile(new URL(`../public/${file[0]}`, import.meta.url));
+  let content;
+  try {
+    content = await readFile(new URL(`../public/${file[0]}`, import.meta.url));
+  } catch {
+    return res.writeHead(404).end('Nicht gefunden');
+  }
   res.writeHead(200, { 'content-type': file[1], 'cache-control': 'no-cache' });
   res.end(content);
 }).listen(port, () => {

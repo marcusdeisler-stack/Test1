@@ -1,0 +1,31 @@
+.garden main { max-width: 1200px; }
+#scene { position: relative; container-type: inline-size; border-radius: 14px; overflow: hidden; }
+#scene img, #lines { display: block; width: 100%; height: auto; }
+#lines { position: absolute; inset: 0; height: 100%; }
+#lines path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#lines .casing { stroke: #0009; stroke-width: 15; }
+#lines .base { stroke-width: 7; }
+#lines .dots { stroke: #fff; stroke-width: 9; stroke-dasharray: 1 39; animation: garden var(--speed, 2s) linear infinite; }
+#lines .c-load .dots { stroke: #10151a; }
+#lines .reverse .dots { animation-direction: reverse; }
+#lines .idle { opacity: .45; }
+#lines .idle .dots { display: none; }
+@keyframes garden { from { stroke-dashoffset: 80; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { #lines .dots { animation: none; } }
+
+.c-pv { --c: #ff9f43; } .c-grid { --c: #5aa9ff; } .c-battery { --c: #2fe0b8; } .c-load { --c: #ffffff; }
+#lines .base { stroke: var(--c); }
+
+.label {
+  position: absolute; transform: translate(-50%, -50%);
+  padding: .35em .7em .4em; border-radius: .7em; text-align: center; white-space: nowrap;
+  background: #10151ae0; color: #fff; border: 2px solid var(--c);
+  font-size: clamp(9.5px, 1.55cqw, 18px); line-height: 1.25;
+}
+.label b { display: block; font-size: 1.35em; }
+.label small { display: block; font-size: .9em; color: #d3d8dc; }
+.label.house { border-radius: 50%; width: 9.6em; height: 9.6em; padding: 0; display: grid; align-content: center; }
+.label.house b { font-size: 1.7em; }
+.soc { height: .5em; margin: .25em 0 .15em; border-radius: .25em; background: #ffffff38; overflow: hidden; }
+.soc i { display: block; height: 100%; background: var(--c); }
+@container (max-width: 600px) { .label { border-width: 1px; padding: .2em .45em .25em; } .label.house { width: 8em; height: 8em; } .label.house span { font-size: .92em; } .label.house b { font-size: 1.35em; } }

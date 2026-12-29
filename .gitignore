@@ -1,3 +1,5 @@
 node_modules/
 # enthält Zugangsdaten
 config.json
+# privates Bild des Grundstücks
+public/garten.jpg
