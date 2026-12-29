@@ -2,16 +2,23 @@ services:
   stromfluss:
     image: node:22-alpine
     container_name: stromfluss
-    working_dir: /app
-    command: node src/server.js
+    command: node /data/nas/start.mjs
     init: true
     restart: unless-stopped
     environment:
       PORT: "8080"
+      # Von hier holt sich die App neue Versionen. Zum Abschalten beide Zeilen löschen.
+      UPDATE_REPO: marcusdeisler-stack/Test1
+      UPDATE_BRANCH: claude/wizardly-dijkstra-w3hhmd
     ports:
       # Links steht der Port am NAS. Ist 8080 belegt, z. B. "8090:8080".
       - "8080:8080"
     volumes:
-      - ./:/app:ro
+      # Eigener Ordner mit config.json und Bild, nur lesend.
+      - ./:/data:ro
+      - releases:/releases
     security_opt:
       - no-new-privileges:true
+
+volumes:
+  releases:

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { loadConfig } from './config.js';
+import { dataDir, loadConfig } from './config.js';
 import { combine } from './flow.js';
 import { startPolling } from './poller.js';
 import { demoDevices } from './demo.js';
@@ -32,15 +32,16 @@ const port = Number(process.env.PORT) || config?.port || 8080;
 createServer(async (req, res) => {
   const path = req.url.split('?')[0];
   if (path === '/api/state') {
-    const body = { demo, ...combine(demo ? demoDevices(Date.now(), startedAt) : states) };
+    const body = { demo, version: process.env.APP_VERSION ?? null, ...combine(demo ? demoDevices(Date.now(), startedAt) : states) };
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     return res.end(JSON.stringify(body));
   }
   const file = FILES[path];
   if (!file) return res.writeHead(404).end('Nicht gefunden');
+  const base = path === '/garten.jpg' ? new URL('public/', dataDir) : new URL('../public/', import.meta.url);
   let content;
   try {
-    content = await readFile(new URL(`../public/${file[0]}`, import.meta.url));
+    content = await readFile(new URL(file[0], base));
   } catch {
     return res.writeHead(404).end('Nicht gefunden');
   }

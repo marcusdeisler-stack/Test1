@@ -44,9 +44,11 @@ Das NAS braucht Docker, bei Synology heißt das Paket „Container Manager“, b
    - **Per SSH:** im Ordner `docker compose up -d`
 4. `http://<IP-des-NAS>:8080` öffnen.
 
-Nach einem Neustart des NAS startet die App von selbst. Nach Änderungen an `config.json` oder am Code den Container neu starten.
+Nach einem Neustart des NAS startet die App von selbst.
 
-Geräte prüfen: im Terminal des Containers `node src/check.js` oder per SSH `docker compose exec stromfluss node src/check.js`.
+**Automatische Aktualisierung:** `nas/start.mjs` prüft alle 5 Minuten den in `docker-compose.yml` genannten Branch. Neue Versionen werden getrennt gespeichert, im Demo-Modus getestet und erst dann aktiv; bei einem Absturz geht es zurück zur vorigen. Der hochgeladene Ordner wird nur gelesen, `config.json` und `public/garten.jpg` bleiben also unverändert. Eine geänderte `config.json` übernimmt die App nach wenigen Sekunden selbst. Änderungen an `docker-compose.yml` und `nas/start.mjs` kommen nicht automatisch, dafür die Datei von Hand ersetzen und das Projekt neu erstellen.
+
+Geräte prüfen: im Terminal des Containers `node /data/src/check.js` oder per SSH `docker compose exec stromfluss node /data/src/check.js`.
 
 ### Aufbau
 

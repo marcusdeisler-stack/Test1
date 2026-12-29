@@ -1,8 +1,14 @@
 import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { drivers } from './devices/index.js';
 
 // Untergrenzen; SENEC: kostenloses Abo erlaubt 45.000 Abfragen/Monat.
 const MIN_INTERVAL = { shelly: 1, ecoflow: 10, senec: 60 };
+
+/** Ordner mit den eigenen Dateien (config.json, garten.jpg); auf dem NAS getrennt vom Code. */
+export const dataDir = process.env.DATA_DIR
+  ? pathToFileURL(`${process.env.DATA_DIR}/`)
+  : new URL('../', import.meta.url);
 
 const defaults = JSON.parse(
   await readFile(new URL('../config.example.json', import.meta.url), 'utf8'),
@@ -27,7 +33,7 @@ export function normalize(input) {
 export async function loadConfig() {
   let text;
   try {
-    text = await readFile(new URL('../config.json', import.meta.url), 'utf8');
+    text = await readFile(new URL('config.json', dataDir), 'utf8');
   } catch (err) {
     if (err.code === 'ENOENT') return null;
     throw err;

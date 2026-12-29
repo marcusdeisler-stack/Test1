@@ -110,6 +110,7 @@ function render(s) {
   $('t-grid').textContent = watts(s.grid?.power);
   $('l-grid').textContent = !s.grid || Math.abs(s.grid.power) < IDLE_W ? 'Netz' : s.grid.power > 0 ? 'Netzbezug' : 'Einspeisung';
   $('t-aut').textContent = s.autarky === null ? '–' : `${nf(Math.round(s.autarky * 100), 0)} %`;
+  $('version').textContent = s.version ? `Version ${s.version}` : '';
   warn(s.warnings);
 
   $('devices').replaceChildren(...s.devices.map((d) => {
