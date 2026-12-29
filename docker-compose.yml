@@ -1,0 +1,17 @@
+services:
+  stromfluss:
+    image: node:22-alpine
+    container_name: stromfluss
+    working_dir: /app
+    command: node src/server.js
+    init: true
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+    ports:
+      # Links steht der Port am NAS. Ist 8080 belegt, z. B. "8090:8080".
+      - "8080:8080"
+    volumes:
+      - ./:/app:ro
+    security_opt:
+      - no-new-privileges:true

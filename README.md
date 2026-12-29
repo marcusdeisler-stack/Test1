@@ -28,6 +28,21 @@ Die App muss auf einem Rechner **im Heimnetz** laufen (Raspberry Pi, NAS, PC), w
 
 SENEC erlaubt laut Nutzerberichten 45.000 Abfragen im Monat. 70 s bleiben darunter, solange nichts anderes denselben Schlüssel nutzt.
 
+### Dauerbetrieb auf dem NAS (Docker)
+
+Das NAS braucht Docker, bei Synology heißt das Paket „Container Manager“, bei QNAP „Container Station“.
+
+1. Alle Dateien dieses Projekts in einen Ordner auf dem NAS kopieren, z. B. `docker/stromfluss`.
+2. Dort `config.json` anlegen (siehe oben). Ohne diese Datei startet die Demo.
+3. Projekt starten:
+   - **Synology:** Container Manager → Projekt → Erstellen → den Ordner wählen → vorhandene `docker-compose.yml` verwenden.
+   - **Per SSH:** im Ordner `docker compose up -d`
+4. `http://<IP-des-NAS>:8080` öffnen.
+
+Nach einem Neustart des NAS startet die App von selbst. Nach Änderungen an `config.json` oder am Code den Container neu starten.
+
+Geräte prüfen: im Terminal des Containers `node src/check.js` oder per SSH `docker compose exec stromfluss node src/check.js`.
+
 ### Aufbau
 
 | Wert | Quelle |
