@@ -74,7 +74,7 @@ test('fehlende PV-Quelle: kein falscher Hausverbrauch', () => {
 test('Demo-Werte ergeben eine schlüssige Bilanz', () => {
   for (let t = 0; t < 240_000; t += 1000) {
     const s = combine(demoDevices(t), t);
-    assert.ok(s.load >= 200, `load ${s.load}`);
+    assert.ok(s.house >= 200, `house ${s.house}`);
     assert.ok(s.batteries[0].soc >= 0 && s.batteries[0].soc <= 100);
   }
 });
@@ -113,6 +113,24 @@ test('SENEC: Schreibweisen der Felder', () => {
   assert.deepEqual(senec.parse([{ battery: { power: 1200, soc: 70 }, meter: { production: 3000, grid_power: -500 } }], {}), want);
   assert.deepEqual(senec.parse([{ battery: { power: 1200, stateOfCharge: 70 }, meter: { production: 3000, gridPower: -500 } }], {}), want);
   assert.throws(() => senec.parse([], {}), /fehlt/);
+});
+
+test('Wallbox: wird gelesen und vom Haus getrennt', () => {
+  const raw = [{
+    battery: { power: 0, soc: 0 }, meter: { production: 0, grid_power: 4200 },
+    evse: [{ charging_power: 3700, ev_connected: true }],
+  }];
+  const value = senec.parse(raw, {});
+  assert.deepEqual(value.wallboxes, [{ power: 3700, connected: true }]);
+  const s = combine([dev('senec', value)], NOW);
+  assert.equal(s.load, 4200);
+  assert.equal(s.house, 500);
+  assert.equal(s.wallboxes.length, 1);
+
+  raw[0].evse = [];
+  assert.equal(senec.parse(raw, {}).wallboxes, undefined);
+  raw[0].evse = [{ ev_connected: false }];
+  assert.match(senec.parse(raw, {}).note, /Wallbox/);
 });
 
 test('Konfiguration: Pflichtfelder und Mindestintervall', () => {

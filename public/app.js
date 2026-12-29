@@ -40,6 +40,12 @@ function nodesFrom(s) {
       sub: soc + direction(b.power, 'lädt', 'entlädt'),
     });
   }
+  for (const w of s.wallboxes) {
+    bottom.push({
+      key: `wb-${w.id}`, kind: 'wallbox', title: 'Wallbox', power: w.power, toHouse: -w.power,
+      sub: w.power >= IDLE_W ? 'lädt Auto' : w.connected === null ? 'ruht' : w.connected ? 'Auto verbunden' : 'kein Auto',
+    });
+  }
   const place = (row, y) => row.forEach((n, i) => { n.x = (400 * (i + 1)) / (row.length + 1); n.y = y; });
   place(top, 66);
   place(bottom, 344);
@@ -86,7 +92,7 @@ function render(s) {
     p.stream.classList.toggle('reverse', n.toHouse < 0);
     p.stream.style.setProperty('--speed', speed(n.power));
   }
-  parts.house.value.textContent = watts(s.load);
+  parts.house.value.textContent = watts(s.house);
 
   $('demo').hidden = !s.demo;
   $('t-pv').textContent = watts(s.pvTotal);

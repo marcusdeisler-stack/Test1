@@ -2,7 +2,7 @@
 
 Eine gemeinsame Live-Anzeige für EcoFlow STREAM, Shelly und SENEC P4.
 
-    Hausverbrauch = PV gesamt − Akkuladung + Netz
+    Hausverbrauch = PV gesamt − Akkuladung + Netz − Wallbox
 
 ## Ausprobieren
 
@@ -50,7 +50,8 @@ Geräte prüfen: im Terminal des Containers `node src/check.js` oder per SSH `do
 | PV 1 | EcoFlow STREAM |
 | PV 2 (zwei Module) | Shelly, misst nur die Erzeugung (`"role": "pv"`) |
 | PV 3, Akku, Netz | SENEC P4 |
-| Hausverbrauch | berechnet aus allen Werten |
+| Wallbox | über SENEC, erscheint automatisch, wenn SENEC sie meldet |
+| Hausverbrauch | berechnet aus allen Werten, ohne Wallbox |
 
 Der Hausverbrauch kann höher sein als in der SENEC-App: Kennt SENEC die Erzeugung von EcoFlow und Shelly nicht, fehlt sie dort im Verbrauch. Voraussetzung für die Berechnung ist, dass beide Anlagen hausseitig vom SENEC-Netzzähler einspeisen.
 

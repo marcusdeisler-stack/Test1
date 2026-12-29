@@ -5,8 +5,10 @@
  *   pv      >= 0
  *   grid    > 0 Netzbezug,  < 0 Einspeisung
  *   battery > 0 lädt,       < 0 entlädt
+ *   wallbox >= 0 (Verbraucher)
  *
- * Hausverbrauch = Summe PV - Summe Akkuladung + Netz
+ * Gesamtverbrauch = Summe PV - Summe Akkuladung + Netz
+ * Haus            = Gesamtverbrauch - Wallbox (hängt hinter demselben Netzzähler)
  */
 export function combine(devices, now = Date.now()) {
   const sources = devices.map((d) => ({
@@ -20,6 +22,9 @@ export function combine(devices, now = Date.now()) {
   const batteries = fresh
     .filter((s) => s.value.battery != null)
     .map((s) => ({ id: s.id, name: s.name, power: s.value.battery, soc: s.value.soc ?? null }));
+
+  const wallboxes = fresh.flatMap((s) =>
+    (s.value.wallboxes ?? []).map((w, i) => ({ id: `${s.id}-${i}`, name: s.name, ...w })));
 
   // Nur EIN Zähler darf das Netz liefern, sonst würde doppelt gezählt.
   // Der Shelly hat Vorrang, weil er lokal und sekundenaktuell misst.
@@ -36,12 +41,16 @@ export function combine(devices, now = Date.now()) {
   const pvTotal = pv.length ? pv.reduce((a, s) => a + s.power, 0) : null;
   const batteryTotal = batteries.reduce((a, s) => a + s.power, 0);
 
+  const wallboxTotal = wallboxes.reduce((a, w) => a + w.power, 0);
+
   let load = null;
+  let house = null;
   let autarky = null;
   if (grid && !blocking.length) {
     const raw = (pvTotal ?? 0) - batteryTotal + grid.power;
-    if (raw < -100) warnings.push('Messwerte passen gerade nicht zusammen (verschieden alt oder Vorzeichen falsch)');
+    if (raw - wallboxTotal < -100) warnings.push('Messwerte passen gerade nicht zusammen (verschieden alt oder Vorzeichen falsch)');
     load = Math.max(0, raw);
+    house = Math.max(0, raw - wallboxTotal);
     if (load > 0) autarky = 1 - Math.min(Math.max(grid.power, 0), load) / load;
   }
 
@@ -51,6 +60,8 @@ export function combine(devices, now = Date.now()) {
     batteries,
     grid,
     load,
+    house,
+    wallboxes,
     pvTotal,
     autarky,
     warnings,

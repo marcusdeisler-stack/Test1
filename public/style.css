@@ -31,7 +31,7 @@ h1 { font-size: 1.25rem; margin: 0; }
 .stream.idle { display: none; }
 .ring { fill: var(--surface); stroke-width: 3; }
 .pv { stroke: var(--pv); } .grid { stroke: var(--grid); } .battery { stroke: var(--battery); }
-.house { stroke: var(--text); }
+.house, .wallbox { stroke: var(--text); }
 @keyframes flow { from { stroke-dashoffset: 56; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .stream { animation: none; } }
 
