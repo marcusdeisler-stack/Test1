@@ -212,8 +212,8 @@ export function duration(ms) {
   return `${Math.floor(min / 60)}:${pad(min % 60)} h`;
 }
 
-/** Ladevorgänge mit Summe. */
-export function chargingTable(table, { items, total }) {
+/** Ladevorgänge mit Summe; der Haken entscheidet, ob ein Vorgang zählt. */
+export function chargingTable(table, { items, total, meter }, setPrivate) {
   const when = (t) => `${show(new Date(t), { day: '2-digit', month: '2-digit', year: 'numeric' })} ${clock(t)}`;
   // Ende am selben Tag: Uhrzeit genügt
   const until = (s) => (dateKey(new Date(s.start)) === dateKey(new Date(s.end)) ? clock(s.end)
@@ -221,16 +221,32 @@ export function chargingTable(table, { items, total }) {
   const energy = (n) => `${nf(n, 2)} kWh`;
   table.replaceChildren();
   const head = add(add(table, 'thead'), 'tr');
-  for (const title of ['Beginn', 'Ende', 'Dauer', 'Energie']) add(head, 'th', '', title).scope = 'col';
+  for (const title of ['Zählt', 'Beginn', 'Ende', 'Dauer', 'Energie']) {
+    const th = add(head, 'th', '', title);
+    th.scope = 'col';
+    if (meter && (title === 'Beginn' || title === 'Ende')) add(th, 'small', '', 'Zähler, berechnet');
+  }
   const body = add(table, 'tbody');
   for (const s of [...items].reverse()) {
-    const tr = add(body, 'tr');
-    add(tr, 'th', '', when(s.start)).scope = 'row';
-    add(tr, 'td', '', `${s.active ? 'lädt noch' : until(s)}${s.incomplete ? ' *' : ''}`);
+    const tr = add(body, 'tr', s.private ? 'private' : '');
+    const box = add(add(tr, 'td'), 'input');
+    box.type = 'checkbox';
+    box.checked = !s.private;
+    box.setAttribute('aria-label', `Ladevorgang vom ${when(s.start)} berücksichtigen`);
+    box.addEventListener('change', () => setPrivate(s.id, !box.checked));
+    const start = add(tr, 'th', '', when(s.start));
+    start.scope = 'row';
+    const end = add(tr, 'td', '', `${s.active ? 'lädt noch' : until(s)}${s.incomplete ? ' *' : ''}`);
+    if (meter) {
+      add(start, 'small', '', energy(s.meterStart));
+      add(end, 'small', '', energy(s.meterEnd));
+    }
     add(tr, 'td', '', duration(s.end - s.start));
-    add(tr, 'td', '', energy(s.kwh));
+    const cell = add(tr, 'td', '', energy(s.kwh));
+    if (s.private) add(cell, 'small', '', 'privat');
   }
   const foot = add(add(table, 'tfoot'), 'tr');
+  add(foot, 'td');
   add(foot, 'th', '', 'Summe').scope = 'row';
   add(foot, 'td');
   add(foot, 'td');

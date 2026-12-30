@@ -144,3 +144,24 @@ h2 { margin: 0; font-size: 1rem; font-weight: 600; }
   #table th, #table td { padding-left: 8px; }
   #table tfoot th, #table tfoot td { font-size: .9rem; }
 }
+.button { border: 0; font-family: inherit; cursor: pointer; }
+#meter { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: .9rem; }
+#meter summary { cursor: pointer; font-weight: 600; }
+#meter-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; margin: 12px 0 8px; }
+#meter-form label { display: grid; gap: 4px; color: var(--muted); font-size: .84rem; }
+#meter-form :is(input, select) { height: 38px; padding: 0 10px; border: 1px solid #46545f; border-radius: 8px; background: var(--page); color: var(--text); font: inherit; font-size: 1rem; max-width: 100%; }
+#meter-note { margin: 0; color: var(--muted); font-size: .84rem; }
+#table small { display: block; color: var(--muted); font-size: .86em; }
+#table.charging :is(th, td):nth-child(2) { text-align: left; }
+#table.charging :is(th, td):first-child { width: 3.4em; }
+#table input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: #3f86d8; vertical-align: middle; }
+#table.charging tbody td:first-child { text-align: left; }
+.private th, .private td:not(:first-child) { opacity: .55; }
+/* Am Handy zählt die Energie mehr als die Dauer (steht im PDF) */
+@media (max-width: 760px) { #table.charging :is(th, td):nth-child(4) { display: none; } }
+@media (max-width: 760px) {
+  #table.charging { font-size: .76rem; }
+  #table.charging thead small { white-space: normal; }
+  #table.charging :is(th, td) { padding-left: 5px; }
+  #table.charging :is(th, td):first-child { width: 2.8em; padding-left: 0; }
+}

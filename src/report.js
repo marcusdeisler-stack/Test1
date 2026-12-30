@@ -33,7 +33,7 @@ export function periodName(range, date) {
     ? { month: 'long', year: 'numeric' } : { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-function page(report, items, offset, number, pages, created) {
+function page(report, items, count, offset, number, pages, created) {
   const out = [];
   const text = (x, y, value, { size = 10, bold = false, gray = 0, right = false } = {}) => {
     const left = right ? x - widthOf(value, size) : x;
@@ -45,21 +45,31 @@ function page(report, items, offset, number, pages, created) {
   text(LEFT, 756, `Zeitraum: ${periodName(report.range, report.date)}`, { size: 11 });
   text(LEFT, 740, `Erstellt am ${when(created)}`, { size: 9, gray: 0.4 });
 
-  const columns = { nr: LEFT, start: 90, end: 220, time: 410, energy: RIGHT };
-  let y = 706;
-  text(columns.nr, y, 'Nr.', { bold: true });
-  text(columns.start, y, 'Beginn', { bold: true });
-  text(columns.end, y, 'Ende', { bold: true });
-  text(columns.time - 29, y, 'Dauer', { bold: true });
-  text(columns.energy - 36, y, 'Energie', { bold: true });
+  const S = 9;
+  let y = 700;
+  // Überschriften rechtsbündig: Breite von Hand, weil WIDTH nur Ziffern und kWh kennt
+  text(LEFT, y, 'Nr.', { size: S, bold: true });
+  text(72, y, 'Beginn', { size: S, bold: true });
+  text(158, y, 'Ende', { size: S, bold: true });
+  text(268, y, 'Dauer', { size: S, bold: true });
+  if (report.meter) {
+    text(337, y + 12, 'Berechneter Zählerstand (virtuell)', { size: 8, gray: 0.3 });
+    text(347, y, 'Beginn', { size: S, bold: true });
+    text(441, y, 'Ende', { size: S, bold: true });
+  }
+  text(RIGHT - 33, y, 'Energie', { size: S, bold: true });
   line(y - 7, 0.3);
   items.forEach((item, i) => {
     y -= 19;
-    text(columns.nr, y, String(offset + i + 1));
-    text(columns.start, y, when(item.start));
-    text(columns.end, y, `${item.active ? 'lädt noch' : when(item.end)}${item.incomplete ? ' *' : ''}`);
-    text(columns.time, y, duration(item.end - item.start), { right: true });
-    text(columns.energy, y, kwh(item.kwh), { right: true });
+    text(LEFT, y, String(offset + i + 1), { size: S });
+    text(72, y, when(item.start), { size: S });
+    text(158, y, `${item.active ? 'lädt noch' : when(item.end)}${item.incomplete ? ' *' : ''}`, { size: S });
+    text(294, y, duration(item.end - item.start), { size: S, right: true });
+    if (report.meter) {
+      text(377, y, kwh(item.meterStart), { size: S, right: true });
+      text(462, y, kwh(item.meterEnd), { size: S, right: true });
+    }
+    text(RIGHT, y, kwh(item.kwh), { size: S, right: true });
     line(y - 6);
   });
   if (!items.length) {
@@ -68,23 +78,28 @@ function page(report, items, offset, number, pages, created) {
   }
   if (number === pages) {
     y -= 26;
-    const count = report.items.length;
-    text(LEFT, y, `Summe (${count} ${count === 1 ? 'Ladevorgang' : 'Ladevorgänge'})`, { size: 12, bold: true });
+    text(LEFT, y, `Summe (${plural(count)})`, { size: 12, bold: true });
     text(RIGHT, y, kwh(report.total), { size: 12, bold: true, right: true });
     line(y + 17, 0.3);
     line(y - 8, 0.3);
+    if (report.excluded.count) {
+      const many = report.excluded.count > 1;
+      text(LEFT, y - 24, `Nicht enthalten: ${report.excluded.count} ${many ? 'private Ladevorgänge' : 'privater Ladevorgang'} mit ${kwh(report.excluded.kwh)}.`, { size: 9, gray: 0.3 });
+    }
   }
-  let foot = 62;
-  if (report.items.some((i) => i.incomplete)) {
-    text(LEFT, foot + 13, '* Zeitweise fehlten Messwerte, die tatsächliche Energie kann höher sein.', { size: 8, gray: 0.4 });
-  }
-  text(LEFT, foot, 'Energie berechnet aus der von der Wallbox gemeldeten Leistung (Abfrage etwa jede Minute). Kein geeichter Messwert.', { size: 8, gray: 0.4 });
+  const notes = ['Energie berechnet aus der von der Wallbox gemeldeten Leistung (Abfrage etwa jede Minute). Kein geeichter Messwert.'];
+  if (report.meter) notes.unshift('Zählerstände sind aus der geladenen Energie berechnet. Es ist kein physischer Stromzähler vorhanden, von dem sie abgelesen wurden.');
+  if (items.some((i) => i.incomplete)) notes.unshift('* Zeitweise fehlten Messwerte, die tatsächliche Energie kann höher sein.');
+  notes.forEach((note, i) => text(LEFT, 58 + (notes.length - 1 - i) * 12, note, { size: 8, gray: 0.3 }));
   text(LEFT, 40, `Seite ${number} von ${pages}`, { size: 8, gray: 0.4 });
   return out.join('\n');
 }
 
+const plural = (n) => `${n} ${n === 1 ? 'Ladevorgang' : 'Ladevorgänge'}`;
+
 export function chargingPdf(report, created = Date.now()) {
-  const pages = Math.max(1, Math.ceil(report.items.length / ROWS));
+  const items = report.items.filter((i) => !i.private);
+  const pages = Math.max(1, Math.ceil(items.length / ROWS));
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Count ${pages} /Kids [${Array.from({ length: pages }, (_, i) => `${5 + i * 2} 0 R`).join(' ')}] >>`,
@@ -92,7 +107,7 @@ export function chargingPdf(report, created = Date.now()) {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
   ];
   for (let i = 0; i < pages; i += 1) {
-    const content = page(report, report.items.slice(i * ROWS, (i + 1) * ROWS), i * ROWS, i + 1, pages, created);
+    const content = page(report, items.slice(i * ROWS, (i + 1) * ROWS), items.length, i * ROWS, i + 1, pages, created);
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Contents ${6 + i * 2} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>`,
       `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,

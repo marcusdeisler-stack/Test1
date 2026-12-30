@@ -14,11 +14,12 @@ const MAX_STEP_MS = 60_000; // längere Lücken nicht hochrechnen
 const GAP_MS = 5 * 60_000; // ab hier gilt der Vorgang als lückenhaft
 const MIN_WH = 50; // kürzeste Impulse sind keine Ladung
 
+const round2 = (n) => Math.round(n * 100) / 100;
 const RANGES = { day: /^\d{4}-\d{2}-\d{2}$/, month: /^\d{4}-\d{2}$/, year: /^\d{4}$/, all: /^$/ };
 
 export class Charging {
   #file;
-  #data = { since: null, sessions: [], active: {}, seen: {} };
+  #data = { since: null, sessions: [], active: {}, seen: {}, meter: null };
   #dirty = false;
 
   constructor(dir) {
@@ -91,18 +92,65 @@ export class Charging {
     this.#dirty = false;
   }
 
+  /** Alle Ladevorgänge in zeitlicher Folge, mit Stand des virtuellen Zählers. */
+  #all() {
+    const { sessions, active, meter } = this.#data;
+    let sum = 0;
+    const items = [...sessions, ...Object.values(active).map((s) => ({ ...s, active: true }))]
+      .sort((a, b) => a.start - b.start)
+      .map((s) => {
+        const kwh = Math.round(s.wh / 10) / 100;
+        const before = sum;
+        sum += kwh;
+        return {
+          id: `${s.box}/${s.start}`, start: s.start, end: s.end, kwh, before, private: Boolean(s.private),
+          active: Boolean(s.active), incomplete: Boolean(s.incomplete),
+        };
+      });
+    if (meter) {
+      // Bezugspunkt ist der Beginn eines Ladevorgangs oder die damals geladene Summe
+      const anchor = items.find((i) => i.id === meter.id)?.before ?? meter.sum;
+      for (const i of items) {
+        i.meterStart = round2(meter.kwh + i.before - anchor);
+        i.meterEnd = round2(i.meterStart + i.kwh);
+      }
+    }
+    return { items, sum };
+  }
+
+  /** Stand des virtuellen Zählers festlegen: zu Beginn eines Ladevorgangs (id) oder jetzt (null). */
+  setMeter(kwh, id = null) {
+    if (typeof kwh !== 'number' || !Number.isFinite(kwh) || kwh < 0 || kwh > 1e7) return false;
+    const { items, sum } = this.#all();
+    const item = items.find((i) => i.id === id);
+    if (id !== null && !item) return false;
+    this.#data.meter = { kwh, id, sum: item ? item.before : sum };
+    this.#dirty = true;
+    return true;
+  }
+
+  /** Private Ladevorgänge zählen nicht in Summe und Bericht. */
+  setPrivate(id, value) {
+    if (typeof value !== 'boolean') return false;
+    const session = [...this.#data.sessions, ...Object.values(this.#data.active)].find((s) => `${s.box}/${s.start}` === id);
+    if (!session) return false;
+    session.private = value;
+    this.#dirty = true;
+    return true;
+  }
+
   /** Ladevorgänge, deren Beginn im Zeitraum liegt. Die Summe addiert die gerundeten Zeilen. */
   query(range, date, now = Date.now()) {
     if (!RANGES[range]?.test(date)) return null;
-    const { since, sessions, active } = this.#data;
-    const items = [...sessions, ...Object.values(active).map((s) => ({ ...s, active: true }))]
+    const { since, meter } = this.#data;
+    const items = this.#all().items
       .filter((s) => dayKey(s.start).startsWith(date))
-      .sort((a, b) => a.start - b.start)
-      .map((s) => ({
-        start: s.start, end: s.end, kwh: Math.round(s.wh / 10) / 100,
-        active: Boolean(s.active), incomplete: Boolean(s.incomplete),
-      }));
-    const total = Math.round(items.reduce((sum, i) => sum + i.kwh, 0) * 100) / 100;
-    return { range, date, first: since === null ? null : dayKey(since), today: dayKey(now), items, total };
+      .map(({ before, ...item }) => item);
+    const add = (list) => round2(list.reduce((sum, i) => sum + i.kwh, 0));
+    const excluded = items.filter((i) => i.private);
+    return {
+      range, date, first: since === null ? null : dayKey(since), today: dayKey(now), items, meter: Boolean(meter),
+      total: add(items.filter((i) => !i.private)), excluded: { count: excluded.length, kwh: add(excluded) },
+    };
   }
 }

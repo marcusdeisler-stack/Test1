@@ -81,9 +81,39 @@ test('Neustart setzt laufenden Vorgang fort; defekte Datei bleibt erhalten', () 
   assert.ok(readdirSync(dir).some((n) => n.includes('defekt')));
 });
 
+test('Virtueller Zähler läuft über alle Vorgänge, private zählen nicht zur Summe', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'zaehler-'));
+  const c = new Charging(dir);
+  for (const from of [0, 100, 200]) {
+    feed(c, from, from + 60, 11000);
+    feed(c, from + 61, from + 62, 0, false);
+  }
+  const ids = c.query('all', '').items.map((i) => i.id);
+  assert.equal(c.query('all', '').items[0].meterStart, undefined);
+  assert.equal(c.setMeter(525.3, ids[1]), true);
+  assert.equal(c.setPrivate(ids[1], true), true);
+  c.flush();
+  const r = new Charging(dir).query('all', '');
+  assert.deepEqual(r.items.map((i) => [i.meterStart, i.meterEnd]), [[514.3, 525.3], [525.3, 536.3], [536.3, 547.3]]);
+  assert.equal(r.total, 22);
+  assert.deepEqual(r.excluded, { count: 1, kwh: 11 });
+
+  assert.equal(c.setMeter(1000), true); // ab jetzt
+  feed(c, 300, 360, 11000);
+  assert.equal(c.query('all', '').items[3].meterStart, 1000);
+  for (const bad of [() => c.setMeter('5'), () => c.setMeter(-1), () => c.setMeter(1, 'x'), () => c.setPrivate('x', true), () => c.setPrivate(ids[0], 1)]) {
+    assert.equal(bad(), false);
+  }
+  const pdf = chargingPdf(c.query('all', '')).toString('latin1');
+  const has = (text) => pdf.includes(Buffer.from(text, 'latin1').toString('hex'));
+  assert.ok(has('kein physischer Stromzähler'));
+  assert.ok(has('1 privater Ladevorgang'));
+  assert.ok(has('1.000,00 kWh'));
+});
+
 test('PDF: gültige Querverweise und Seitenzahl', () => {
   const items = Array.from({ length: 65 }, (_, i) => ({ start: T + i * 90 * MIN, end: T + i * 90 * MIN + 45 * MIN, kwh: 1.5 }));
-  const pdf = chargingPdf({ range: 'month', date: '2026-12', items, total: 97.5 }).toString('latin1');
+  const pdf = chargingPdf({ range: 'month', date: '2026-12', items, total: 97.5, excluded: { count: 0, kwh: 0 } }).toString('latin1');
   assert.match(pdf, /^%PDF-1\.4/);
   assert.match(pdf, /\/Count 3 /);
   const xref = Number(pdf.match(/startxref\n(\d+)/)[1]);

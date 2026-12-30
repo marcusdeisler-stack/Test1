@@ -207,21 +207,55 @@ async function showCharging() {
   date ??= dateKey(new Date()).slice(0, { day: 10, month: 7, year: 4, all: 0 }[range]);
   const c = await loadHistory(range, date, 'charging');
   if (mine !== shown) return;
-  const count = c.items.length;
+  const all = c.items.length;
+  const count = all - c.excluded.count;
   tiles([
     ['Geladene Energie', `${nf(c.total, 2)} kWh`], ['Ladevorgänge', String(count)],
     ['Durchschnitt je Ladevorgang', count ? `${nf(c.total / count, 2)} kWh` : '–'],
+    ['Privat, nicht gezählt', `${nf(c.excluded.kwh, 2)} kWh`],
   ]);
   renderPeriod(c);
   $('empty').textContent = 'In diesem Zeitraum wurde kein Ladevorgang aufgezeichnet.';
-  $('chart-box').hidden = count > 0;
+  $('chart-box').hidden = all > 0;
   $('empty').hidden = false;
-  $('table-box').hidden = !count;
+  $('table-box').hidden = !all;
+  $('table').classList.add('charging');
   $('hint').textContent = `Energie berechnet aus der gemeldeten Leistung der Wallbox, kein geeichter Messwert.${
     c.items.some((s) => s.incomplete) ? ' * Zeitweise fehlten Messwerte, die tatsächliche Energie kann höher sein.' : ''}`;
   $('pdf').href = `/api/charging.pdf?${new URLSearchParams({ range, date })}`;
-  chargingTable($('table'), c);
+  chargingTable($('table'), c, (id, value) => change('private', { id, private: value }));
+  // Offenes Formular nicht unter den Fingern verändern
+  if ($('meter').open) return;
+  const at = $('meter-at');
+  at.replaceChildren();
+  add(at, 'option', '', 'ab jetzt').value = '';
+  for (const s of [...c.items].reverse()) {
+    add(at, 'option', '', `zu Beginn des Ladevorgangs ${new Date(s.start).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}`).value = s.id;
+  }
 }
+
+/** Änderung speichern und die Ansicht neu laden. */
+async function change(what, body) {
+  try {
+    const res = await fetch(`/api/charging/${what}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(await res.text());
+  } catch (err) {
+    alert(`Nicht gespeichert: ${err.message}`);
+  }
+  await refresh();
+}
+
+$('meter-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  // Deutsche Schreibweise: Punkt trennt Tausender, Komma die Nachkommastellen
+  const text = $('meter-kwh').value.trim();
+  const kwhValue = Number(text.includes(',') ? text.replaceAll('.', '').replace(',', '.') : text);
+  if (!text || !Number.isFinite(kwhValue) || kwhValue < 0) return alert('Bitte eine Zahl eingeben, zum Beispiel 525,3');
+  $('meter').open = false;
+  await change('meter', { kwh: kwhValue, id: $('meter-at').value || null });
+});
 
 /** Zeitraumwahl, gemeinsam für Historische Daten und Wallbox. */
 function renderPeriod(h) {
@@ -270,7 +304,8 @@ function switchView() {
   $('chart-box').hidden = view === 'aktuell' || wallbox;
   $('chart-box').querySelector('header').hidden = wallbox;
   $('chart').hidden = wallbox;
-  $('pdf').hidden = $('hint').hidden = !wallbox;
+  $('pdf').hidden = $('hint').hidden = $('meter').hidden = !wallbox;
+  $('table').classList.remove('charging');
   redraw = () => {};
   $('table-box').hidden = true;
   loop();

@@ -65,6 +65,17 @@ if (demo) {
     });
   }
 }
+/** Kleine JSON-Anfrage lesen. Der Inhaltstyp verhindert Zugriffe fremder Webseiten. */
+async function readJson(req) {
+  if (req.headers['content-type'] !== 'application/json') throw new Error('Inhaltstyp');
+  let text = '';
+  for await (const chunk of req) {
+    text += chunk;
+    if (text.length > 2000) throw new Error('zu groß');
+  }
+  return JSON.parse(text);
+}
+
 const port = Number(process.env.PORT) || config?.port || 8080;
 
 createServer(async (req, res) => {
@@ -85,6 +96,24 @@ createServer(async (req, res) => {
     if (!body) return res.writeHead(400).end('Ungültiger Zeitraum');
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     return res.end(JSON.stringify(body));
+  }
+  if (req.method === 'POST') {
+    let ok = false;
+    try {
+      const body = await readJson(req);
+      if (path === '/api/charging/private') ok = charging.setPrivate(body.id, body.private);
+      if (path === '/api/charging/meter') ok = charging.setMeter(body.kwh, body.id ?? null);
+    } catch {
+      return res.writeHead(400).end('Ungültige Anfrage');
+    }
+    if (!ok) return res.writeHead(400).end('Ungültige Angabe');
+    try {
+      charging.flush();
+    } catch (err) {
+      console.error(`[wallbox] Speichern fehlgeschlagen: ${err.message}`);
+      return res.writeHead(500).end('Speichern fehlgeschlagen');
+    }
+    return res.writeHead(204).end();
   }
   if (path === '/api/charging' || path === '/api/charging.pdf') {
     const date = searchParams.get('date') ?? '';

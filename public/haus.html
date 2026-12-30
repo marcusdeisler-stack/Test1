@@ -53,6 +53,15 @@
       <p id="empty" hidden>Für diesen Zeitraum gibt es noch keine Aufzeichnung.</p>
     </section>
     <p id="hint" hidden>Energie berechnet aus der gemeldeten Leistung der Wallbox, kein geeichter Messwert.</p>
+    <details id="meter" hidden>
+      <summary>Virtueller Zählerstand</summary>
+      <form id="meter-form">
+        <label>Stand in kWh <input id="meter-kwh" inputmode="decimal" placeholder="z. B. 525,3" required></label>
+        <label>gilt <select id="meter-at"></select></label>
+        <button type="submit" class="button">Übernehmen</button>
+      </form>
+      <p id="meter-note">Berechnet aus der geladenen Energie. Auch private Ladevorgänge zählen weiter. In App und PDF als berechnet gekennzeichnet.</p>
+    </details>
     <div id="table-box" hidden><table id="table"></table></div>
     <footer>
       <ul id="devices" aria-label="Gerätestatus"></ul>
