@@ -30,8 +30,16 @@ SENEC erlaubt laut Nutzerberichten 45.000 Abfragen im Monat. 70 s bleiben darunt
 
 ### Ansichten
 
-- `/` zeigt den Stromfluss auf dem Bild des Grundstücks. Das Bild liegt als `public/garten.jpg` (1670 × 942) nur auf dem eigenen Gerät und wird nicht eingecheckt. Die Positionen der Karten und Leitungen stehen in `public/haus.js` unter `PLACES`.
+- `/` zeigt den Stromfluss auf dem Bild des Grundstücks, mit der Auswahl Aktuell, Heute und Historische Daten. Das Bild liegt als `public/garten.jpg` (1670 × 942) nur auf dem eigenen Gerät und wird nicht eingecheckt. Die Positionen der Karten und Leitungen stehen in `public/haus.js` unter `PLACES`.
 - `/kreise` zeigt die schlichte Ansicht ohne Bild.
+
+### Verlauf
+
+Alle 10 Sekunden werden die Leistungen zu Energiemengen aufsummiert und in 5-Minuten-Abschnitten gespeichert, eine JSON-Datei je Tag. Auf dem NAS liegen sie im Docker-Volume `releases` unter `/releases/history`, sonst im Ordner `history`. Wird das Volume gelöscht, ist der Verlauf weg.
+
+- Zeiten, in denen die App nicht läuft, fehlen und werden nicht geschätzt.
+- Der Verbrauch zählt nur, wenn alle eingeschalteten Geräte Werte liefern.
+- Die Werte sind berechnet und können leicht von geeichten Zählern abweichen.
 
 ### Dauerbetrieb auf dem NAS (Docker)
 

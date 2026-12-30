@@ -26,7 +26,7 @@ export function normalize(input) {
     devices[id] = cfg;
   }
   if (!Object.keys(devices).length) throw new Error('config.json: kein Gerät aktiviert');
-  return { port: input.port ?? defaults.port, devices };
+  return { port: input.port ?? defaults.port, timezone: input.timezone, devices };
 }
 
 /** Liefert null, wenn es noch keine config.json gibt. */

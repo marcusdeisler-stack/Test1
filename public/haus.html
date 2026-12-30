@@ -13,20 +13,44 @@
   <main>
     <header>
       <h1>Stromfluss</h1>
+      <nav id="views" aria-label="Ansicht">
+        <a href="#aktuell">Aktuell</a>
+        <a href="#heute">Heute</a>
+        <a href="#historie">Historische Daten</a>
+      </nav>
       <span id="demo" hidden>Demo – erfundene Werte</span>
       <time id="clock"></time>
     </header>
     <p id="warnings" role="status" hidden></p>
+    <div id="period" hidden>
+      <div class="segments" role="group" aria-label="Zeitraum">
+        <button type="button" data-range="day">Tag</button>
+        <button type="button" data-range="month">Monat</button>
+        <button type="button" data-range="year">Jahr</button>
+        <button type="button" data-range="all">Gesamt</button>
+      </div>
+      <div class="stepper">
+        <button type="button" id="prev" aria-label="Zurück">‹</button>
+        <strong id="period-label"></strong>
+        <button type="button" id="next" aria-label="Weiter">›</button>
+      </div>
+      <span id="since"></span>
+    </div>
     <section id="scene" aria-label="Stromfluss auf dem Grundstück">
       <img src="/garten.jpg" width="1670" height="942" alt="">
       <svg id="lines" viewBox="0 0 1670 942" aria-hidden="true"></svg>
     </section>
     <dl id="tiles">
-      <div><dt>Erzeugung</dt><dd id="t-pv">–</dd></div>
-      <div><dt>Gesamtverbrauch</dt><dd id="t-load">–</dd></div>
-      <div><dt id="l-grid">Netz</dt><dd id="t-grid">–</dd></div>
-      <div><dt>Autarkie</dt><dd id="t-aut">–</dd></div>
     </dl>
+    <section id="chart-box" hidden>
+      <header>
+        <h2 id="chart-title"></h2>
+        <ul class="legend"><li class="pv">Erzeugung</li><li class="load">Verbrauch inkl. Wallbox</li></ul>
+      </header>
+      <div id="chart"></div>
+      <p id="empty" hidden>Für diesen Zeitraum gibt es noch keine Aufzeichnung.</p>
+    </section>
+    <div id="table-box" hidden><table id="table"></table></div>
     <footer>
       <ul id="devices" aria-label="Gerätestatus"></ul>
       <span id="version"></span>

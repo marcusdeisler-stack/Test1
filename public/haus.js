@@ -1,5 +1,7 @@
+import { add, addSvg, kwh, nf, percent, watts } from '/format.js';
+import { autarky, barChart, dateKey, dayChart, historyTable, label, loadHistory, loadOf, shift, sumPv } from '/verlauf.js';
+
 const $ = (id) => document.getElementById(id);
-const SVG = 'http://www.w3.org/2000/svg';
 const IDLE_W = 10; // darunter wird kein Fluss gezeigt
 
 const ICONS = {
@@ -22,28 +24,6 @@ const PLACES = {
   grid: { color: 'grid', icon: 'grid', name: 'Netz', at: [615, 102], path: 'M615 102 V400' },
 };
 
-const nf = (n, digits) => n.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-function watts(w) {
-  if (w === null || w === undefined) return '–';
-  const abs = Math.abs(w);
-  return abs >= 1000 ? `${nf(abs / 1000, 2)} kW` : `${nf(Math.round(abs), 0)} W`;
-}
-
-function add(parent, tag, className = '', text = '') {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  node.textContent = text;
-  parent.append(node);
-  return node;
-}
-
-function addSvg(parent, tag, attrs) {
-  const node = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-  parent.append(node);
-  return node;
-}
-
 function card(name, icon, [x, y], className) {
   const box = add($('scene'), 'div', `card ${className}`);
   box.style.left = `${(x / 1670) * 100}%`;
@@ -53,8 +33,8 @@ function card(name, icon, [x, y], className) {
     'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
   }).innerHTML = ICONS[icon];
   const body = add(box, 'div');
-  add(body, 'span', '', name);
-  return { box, body, value: add(body, 'b', '', '–') };
+  const title = add(body, 'span', '', name);
+  return { box, body, title, name, value: add(body, 'b', '', '–') };
 }
 
 const parts = {};
@@ -73,10 +53,12 @@ const speed = (w) => (w < 200 ? '4s' : w < 1000 ? '2.6s' : w < 3000 ? '1.7s' : '
 
 /** toHouse: positive Leistung fließt zum Haus, null = kein Messwert. */
 function show(id, toHouse, sub = '') {
-  const { group, value, sub: subNode } = parts[id];
+  const { group, value, title, name, sub: subNode } = parts[id];
+  title.textContent = name;
   const power = Math.abs(toHouse ?? 0);
   value.textContent = watts(toHouse);
   if (subNode) subNode.textContent = sub;
+  group.classList.remove('still');
   group.classList.toggle('idle', power < IDLE_W);
   group.classList.toggle('reverse', (toHouse ?? 0) < 0);
   group.style.setProperty('--speed', speed(power));
@@ -103,16 +85,56 @@ function render(s) {
   }
   house.value.textContent = watts(s.house);
 
+  tiles([
+    ['Erzeugung', watts(s.pvTotal)],
+    ['Gesamtverbrauch', watts(s.load)],
+    [!s.grid || Math.abs(s.grid.power) < IDLE_W ? 'Netz' : s.grid.power > 0 ? 'Netzbezug' : 'Einspeisung', watts(s.grid?.power)],
+    ['Autarkie', percent(s.autarky)],
+  ]);
+}
+
+/** Dieselbe Grundstücksansicht mit den Energiemengen eines Tages. */
+function renderEnergy(t) {
+  const set = (id, main, sub, active, name = parts[id].name) => {
+    const { group, value, title, sub: subNode } = parts[id];
+    title.textContent = name;
+    value.textContent = main;
+    if (subNode) subNode.textContent = sub;
+    group.classList.remove('reverse');
+    group.classList.toggle('still', active);
+    group.classList.toggle('idle', !active);
+  };
+  for (const id of ['shelly', 'ecoflow', 'senec']) set(id, kwh(t.pv[id]), '', t.pv[id] > 0);
+  set('grid', kwh(t.import), `Einspeisung ${kwh(t.export)}`, t.import + t.export > 0, 'Netzbezug');
+  set('battery', kwh(t.charge), `entladen ${kwh(t.discharge)}`, t.charge + t.discharge > 0, 'Speicher geladen');
+  parts.wallbox.box.hidden = false;
+  parts.wallbox.group.style.display = '';
+  set('wallbox', kwh(t.wallbox), 'geladen', t.wallbox > 0);
+  house.value.textContent = kwh(t.loadSec > 0 ? Math.max(0, t.load - t.wallbox) : null);
+}
+
+function tiles(list) {
+  $('tiles').replaceChildren(...list.map(([name, value]) => {
+    const div = document.createElement('div');
+    add(div, 'dt', '', name);
+    add(div, 'dd', '', value);
+    return div;
+  }));
+}
+
+const energyTiles = (t) => tiles([
+  ['Erzeugung', kwh(sumPv(t))], ['Gesamtverbrauch', kwh(loadOf(t))],
+  ['Netzbezug', kwh(t.import)], ['Einspeisung', kwh(t.export)],
+  ['Speicher geladen', kwh(t.charge)], ['Speicher entladen', kwh(t.discharge)],
+  ['Wallbox', kwh(t.wallbox)], ['Autarkie', percent(autarky(t))],
+]);
+
+/** Kopf- und Fußzeile, in allen Ansichten gleich. */
+function renderStatus(s) {
   $('demo').hidden = !s.demo;
   $('clock').textContent = new Date(s.time).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  $('t-pv').textContent = watts(s.pvTotal);
-  $('t-load').textContent = watts(s.load);
-  $('t-grid').textContent = watts(s.grid?.power);
-  $('l-grid').textContent = !s.grid || Math.abs(s.grid.power) < IDLE_W ? 'Netz' : s.grid.power > 0 ? 'Netzbezug' : 'Einspeisung';
-  $('t-aut').textContent = s.autarky === null ? '–' : `${nf(Math.round(s.autarky * 100), 0)} %`;
   $('version').textContent = s.version ? `Version ${s.version}` : '';
   warn(s.warnings);
-
   $('devices').replaceChildren(...s.devices.map((d) => {
     const li = document.createElement('li');
     const age = d.ageSeconds === null ? 'noch keine Daten' : `vor ${d.ageSeconds} s`;
@@ -134,14 +156,100 @@ async function loadState() {
   return res.json();
 }
 
-async function tick() {
+const VIEWS = ['aktuell', 'heute', 'historie'];
+let view = 'aktuell';
+let range = 'month';
+let date = null; // angezeigter Zeitraum in "Historische Daten"
+let shown = 0; // verhindert, dass eine späte Antwort eine neuere Ansicht überschreibt
+let redraw = () => {};
+
+async function showHistory() {
+  const mine = ++shown;
+  const today = view === 'heute';
+  const local = dateKey(new Date());
+  date ??= local.slice(0, { day: 10, month: 7, year: 4, all: 0 }[range]);
+  const h = await loadHistory(today ? 'day' : range, today ? local : date);
+  if (mine !== shown) return;
+
+  energyTiles(h.totals);
+  if (today) renderEnergy(h.totals);
+  const kind = today ? 'day' : range;
+  const has = h.items.some((i) => i.sec > 0);
+  const open = (key) => {
+    range = { 4: 'year', 7: 'month', 10: 'day' }[key.length];
+    date = key;
+    refresh();
+  };
+  $('chart-title').textContent = kind === 'day' ? 'Leistung über den Tag' : 'Energie';
+  $('empty').hidden = has;
+  $('chart').hidden = !has;
+  redraw = () => {
+    if (!has) return;
+    if (kind === 'day') dayChart($('chart'), h.date, h.items);
+    else barChart($('chart'), kind, h.date, h.items, open);
+  };
+  redraw();
+
+  if (today) return;
+  for (const button of document.querySelectorAll('[data-range]')) button.setAttribute('aria-pressed', button.dataset.range === range);
+  $('period-label').textContent = date ? label(date) : 'Gesamt';
+  $('since').textContent = h.first ? `Aufzeichnung seit ${label(h.first)}` : '';
+  $('prev').disabled = !h.first || range === 'all' || date <= h.first.slice(0, date.length);
+  $('next').disabled = range === 'all' || date >= h.today.slice(0, date.length);
+  $('table-box').hidden = !has;
+  historyTable($('table'), range, h.items, open);
+}
+
+async function refresh() {
   try {
-    render(await loadState());
-    $('scene').style.opacity = $('tiles').style.opacity = 1;
+    const state = await loadState();
+    renderStatus(state);
+    if (view === 'aktuell') render(state);
+    else await showHistory();
+    document.body.classList.remove('stale');
   } catch {
     warn(['Keine Verbindung zum Stromfluss-Server, angezeigte Werte sind veraltet']);
-    $('scene').style.opacity = $('tiles').style.opacity = 0.4;
+    document.body.classList.add('stale');
   }
-  setTimeout(tick, 2000);
 }
-tick();
+
+let timer;
+async function loop() {
+  clearTimeout(timer);
+  await refresh();
+  clearTimeout(timer);
+  timer = setTimeout(loop, view === 'aktuell' ? 2000 : 30_000);
+}
+
+function switchView() {
+  const wanted = location.hash.slice(1);
+  view = VIEWS.includes(wanted) ? wanted : 'aktuell';
+  shown += 1;
+  for (const link of document.querySelectorAll('#views a')) {
+    if (link.hash === `#${view}`) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  parts.battery.bar.parentElement.hidden = view !== 'aktuell';
+  $('scene').hidden = view === 'historie';
+  $('period').hidden = view !== 'historie';
+  $('chart-box').hidden = view === 'aktuell';
+  $('table-box').hidden = true;
+  loop();
+}
+
+for (const button of document.querySelectorAll('[data-range]')) {
+  button.addEventListener('click', () => {
+    const next = button.dataset.range;
+    const length = { day: 10, month: 7, year: 4, all: 0 }[next];
+    // beim Hineinzoomen auf den aktuellen Zeitraum springen, beim Herauszoomen den Bezug behalten
+    date = date && date.length >= length ? date.slice(0, length) : null;
+    range = next;
+    refresh();
+  });
+}
+for (const [id, step] of [['prev', -1], ['next', 1]]) {
+  $(id).addEventListener('click', () => { date = shift(range, date, step); refresh(); });
+}
+addEventListener('hashchange', switchView);
+new ResizeObserver(() => redraw()).observe($('chart-box'));
+switchView();

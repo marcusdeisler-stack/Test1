@@ -3,3 +3,5 @@ node_modules/
 config.json
 # privates Bild des Grundstücks
 public/garten.jpg
+# Messwerte
+history/
