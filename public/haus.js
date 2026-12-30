@@ -129,8 +129,13 @@ const energyTiles = (t) => tiles([
   ['Wallbox', kwh(t.wallbox)], ['Autarkie', percent(autarky(t))],
 ]);
 
+let loadedVersion;
+
 /** Kopf- und Fußzeile, in allen Ansichten gleich. */
 function renderStatus(s) {
+  // Nach einem Update läuft im Browser noch die alte Seite, daher neu laden
+  loadedVersion ??= s.version;
+  if (s.version && s.version !== loadedVersion) location.reload();
   $('demo').hidden = !s.demo;
   $('clock').textContent = new Date(s.time).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   $('version').textContent = s.version ? `Version ${s.version}` : '';
