@@ -6,6 +6,8 @@ import { combine } from './flow.js';
 import { startPolling } from './poller.js';
 import { demoDevices, fillDemo } from './demo.js';
 import { History } from './history.js';
+import { Charging } from './charging.js';
+import { chargingPdf } from './report.js';
 
 const FILES = {
   '/kreise': ['index.html', 'text/html; charset=utf-8'],
@@ -38,13 +40,19 @@ process.env.TZ = config?.timezone ?? 'Europe/Berlin';
 const historyDir = process.env.HISTORY_DIR
   ?? (process.env.DATA_DIR ? `${process.env.RELEASES_DIR ?? '/releases'}/history` : fileURLToPath(new URL('history', dataDir)));
 const history = new History(demo ? null : historyDir);
+const charging = new Charging(demo ? null : historyDir);
 if (demo) {
-  fillDemo(history, Date.now());
+  fillDemo([history, charging], Date.now());
 } else {
-  setInterval(() => history.record(combine(states)), 10_000);
+  setInterval(() => {
+    const state = combine(states);
+    history.record(state);
+    charging.record(state);
+  }, 10_000);
   const save = () => {
     try {
       history.flush();
+      charging.flush();
     } catch (err) {
       console.error(`[verlauf] Speichern fehlgeschlagen: ${err.message}`);
     }
@@ -77,6 +85,21 @@ createServer(async (req, res) => {
     if (!body) return res.writeHead(400).end('Ungültiger Zeitraum');
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     return res.end(JSON.stringify(body));
+  }
+  if (path === '/api/charging' || path === '/api/charging.pdf') {
+    const date = searchParams.get('date') ?? '';
+    const report = charging.query(searchParams.get('range') ?? '', date);
+    if (!report) return res.writeHead(400).end('Ungültiger Zeitraum');
+    if (path === '/api/charging') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify(report));
+    }
+    res.writeHead(200, {
+      'content-type': 'application/pdf',
+      'content-disposition': `attachment; filename="Ladebericht-Wallbox-${date || 'gesamt'}.pdf"`,
+      'cache-control': 'no-store',
+    });
+    return res.end(chargingPdf(report));
   }
   const file = FILES[path];
   if (!file) return res.writeHead(404).end('Nicht gefunden');

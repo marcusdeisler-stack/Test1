@@ -1,5 +1,5 @@
 import { add, addSvg, kwh, nf, percent, watts } from '/format.js';
-import { autarky, barChart, dateKey, dayChart, historyTable, label, loadHistory, loadOf, shift, sumPv } from '/verlauf.js';
+import { autarky, barChart, chargingTable, dateKey, dayChart, historyTable, label, loadHistory, loadOf, shift, sumPv } from '/verlauf.js';
 
 const $ = (id) => document.getElementById(id);
 const IDLE_W = 10; // darunter wird kein Fluss gezeigt
@@ -161,7 +161,7 @@ async function loadState() {
   return res.json();
 }
 
-const VIEWS = ['aktuell', 'heute', 'historie'];
+const VIEWS = ['aktuell', 'heute', 'historie', 'wallbox'];
 let view = 'aktuell';
 let range = 'month';
 let date = null; // angezeigter Zeitraum in "Historische Daten"
@@ -186,6 +186,7 @@ async function showHistory() {
     refresh();
   };
   $('chart-title').textContent = kind === 'day' ? 'Leistung über den Tag' : 'Energie';
+  $('empty').textContent = 'Für diesen Zeitraum gibt es noch keine Aufzeichnung.';
   $('empty').hidden = has;
   $('chart').hidden = !has;
   redraw = () => {
@@ -196,13 +197,39 @@ async function showHistory() {
   redraw();
 
   if (today) return;
+  renderPeriod(h);
+  $('table-box').hidden = !has;
+  historyTable($('table'), range, h.items, open);
+}
+
+async function showCharging() {
+  const mine = ++shown;
+  date ??= dateKey(new Date()).slice(0, { day: 10, month: 7, year: 4, all: 0 }[range]);
+  const c = await loadHistory(range, date, 'charging');
+  if (mine !== shown) return;
+  const count = c.items.length;
+  tiles([
+    ['Geladene Energie', `${nf(c.total, 2)} kWh`], ['Ladevorgänge', String(count)],
+    ['Durchschnitt je Ladevorgang', count ? `${nf(c.total / count, 2)} kWh` : '–'],
+  ]);
+  renderPeriod(c);
+  $('empty').textContent = 'In diesem Zeitraum wurde kein Ladevorgang aufgezeichnet.';
+  $('chart-box').hidden = count > 0;
+  $('empty').hidden = false;
+  $('table-box').hidden = !count;
+  $('hint').textContent = `Energie berechnet aus der gemeldeten Leistung der Wallbox, kein geeichter Messwert.${
+    c.items.some((s) => s.incomplete) ? ' * Zeitweise fehlten Messwerte, die tatsächliche Energie kann höher sein.' : ''}`;
+  $('pdf').href = `/api/charging.pdf?${new URLSearchParams({ range, date })}`;
+  chargingTable($('table'), c);
+}
+
+/** Zeitraumwahl, gemeinsam für Historische Daten und Wallbox. */
+function renderPeriod(h) {
   for (const button of document.querySelectorAll('[data-range]')) button.setAttribute('aria-pressed', button.dataset.range === range);
   $('period-label').textContent = date ? label(date) : 'Gesamt';
   $('since').textContent = h.first ? `Aufzeichnung seit ${label(h.first)}` : '';
   $('prev').disabled = !h.first || range === 'all' || date <= h.first.slice(0, date.length);
   $('next').disabled = range === 'all' || date >= h.today.slice(0, date.length);
-  $('table-box').hidden = !has;
-  historyTable($('table'), range, h.items, open);
 }
 
 async function refresh() {
@@ -210,6 +237,7 @@ async function refresh() {
     const state = await loadState();
     renderStatus(state);
     if (view === 'aktuell') render(state);
+    else if (view === 'wallbox') await showCharging();
     else await showHistory();
     document.body.classList.remove('stale');
   } catch {
@@ -235,9 +263,15 @@ function switchView() {
     else link.removeAttribute('aria-current');
   }
   parts.battery.bar.parentElement.hidden = view !== 'aktuell';
-  $('scene').hidden = view === 'historie';
-  $('period').hidden = view !== 'historie';
-  $('chart-box').hidden = view === 'aktuell';
+  const wallbox = view === 'wallbox';
+  const picker = wallbox || view === 'historie';
+  $('scene').hidden = picker;
+  $('period').hidden = !picker;
+  $('chart-box').hidden = view === 'aktuell' || wallbox;
+  $('chart-box').querySelector('header').hidden = wallbox;
+  $('chart').hidden = wallbox;
+  $('pdf').hidden = $('hint').hidden = !wallbox;
+  redraw = () => {};
   $('table-box').hidden = true;
   loop();
 }

@@ -17,6 +17,7 @@
         <a href="#aktuell">Aktuell</a>
         <a href="#heute">Heute</a>
         <a href="#historie">Historische Daten</a>
+        <a href="#wallbox">Wallbox</a>
       </nav>
       <span id="demo" hidden>Demo – erfundene Werte</span>
       <time id="clock"></time>
@@ -35,6 +36,7 @@
         <button type="button" id="next" aria-label="Weiter">›</button>
       </div>
       <span id="since"></span>
+      <a id="pdf" class="button" download hidden>Als PDF speichern</a>
     </div>
     <section id="scene" aria-label="Stromfluss auf dem Grundstück">
       <img src="/garten.jpg" width="1670" height="942" alt="">
@@ -50,6 +52,7 @@
       <div id="chart"></div>
       <p id="empty" hidden>Für diesen Zeitraum gibt es noch keine Aufzeichnung.</p>
     </section>
+    <p id="hint" hidden>Energie berechnet aus der gemeldeten Leistung der Wallbox, kein geeichter Messwert.</p>
     <div id="table-box" hidden><table id="table"></table></div>
     <footer>
       <ul id="devices" aria-label="Gerätestatus"></ul>

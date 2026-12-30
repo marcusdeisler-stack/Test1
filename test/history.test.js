@@ -70,7 +70,7 @@ test('Ungültige Zeiträume werden abgelehnt', () => {
 test('Demo-Verlauf ist schlüssig: Quellen = Verbraucher', () => {
   const h = new History(null);
   const now = at('2026-12-30T12:00:00+01:00');
-  fillDemo(h, now, 40);
+  fillDemo([h], now, 40);
   assert.equal(h.query('day', dayKey(now)).today, '2026-12-30');
   const { totals: t } = h.query('all', '');
   const pv = Object.values(t.pv).reduce((a, b) => a + b, 0);

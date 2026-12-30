@@ -37,6 +37,7 @@ SENEC erlaubt laut Nutzerberichten 45.000 Abfragen im Monat. 70 s bleiben darunt
 
 Alle 10 Sekunden werden die Leistungen zu Energiemengen aufsummiert und in 5-Minuten-Abschnitten gespeichert, eine JSON-Datei je Tag. Auf dem NAS liegen sie im Docker-Volume `releases` unter `/releases/history`, sonst im Ordner `history`. Wird das Volume gelöscht, ist der Verlauf weg.
 
+- Ladevorgänge der Wallbox stehen in `wallbox.json` im selben Ordner. Ein Vorgang endet, wenn das Auto abgesteckt wird oder 30 Minuten nichts lädt. Der Bericht lässt sich als PDF speichern und ist kein geeichter Nachweis.
 - Zeiten, in denen die App nicht läuft, fehlen und werden nicht geschätzt.
 - Der Verbrauch zählt nur, wenn alle eingeschalteten Geräte Werte liefern.
 - Die Werte sind berechnet und können leicht von geeichten Zählern abweichen.

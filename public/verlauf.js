@@ -5,8 +5,8 @@ export const sumPv = (item) => Object.values(item.pv).reduce((a, b) => a + b, 0)
 export const loadOf = (item) => (item.loadSec > 0 ? item.load : null);
 export const autarky = (item) => (item.load > 0 ? item.own / item.load : null);
 
-export async function loadHistory(range, date = '') {
-  const res = await fetch(`/api/history?${new URLSearchParams({ range, date })}`, { signal: AbortSignal.timeout(10_000) });
+export async function loadHistory(range, date = '', source = 'history') {
+  const res = await fetch(`/api/${source}?${new URLSearchParams({ range, date })}`, { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -205,4 +205,34 @@ export function historyTable(table, range, items, open) {
     else th.textContent = name;
     for (const v of [kwh(sumPv(item)), kwh(loadOf(item)), kwh(item.import), kwh(item.export), percent(autarky(item))]) add(tr, 'td', '', v);
   }
+}
+
+export function duration(ms) {
+  const min = Math.round(ms / 60_000);
+  return `${Math.floor(min / 60)}:${pad(min % 60)} h`;
+}
+
+/** Ladevorgänge mit Summe. */
+export function chargingTable(table, { items, total }) {
+  const when = (t) => `${show(new Date(t), { day: '2-digit', month: '2-digit', year: 'numeric' })} ${clock(t)}`;
+  // Ende am selben Tag: Uhrzeit genügt
+  const until = (s) => (dateKey(new Date(s.start)) === dateKey(new Date(s.end)) ? clock(s.end)
+    : `${show(new Date(s.end), { day: '2-digit', month: '2-digit' })} ${clock(s.end)}`);
+  const energy = (n) => `${nf(n, 2)} kWh`;
+  table.replaceChildren();
+  const head = add(add(table, 'thead'), 'tr');
+  for (const title of ['Beginn', 'Ende', 'Dauer', 'Energie']) add(head, 'th', '', title).scope = 'col';
+  const body = add(table, 'tbody');
+  for (const s of [...items].reverse()) {
+    const tr = add(body, 'tr');
+    add(tr, 'th', '', when(s.start)).scope = 'row';
+    add(tr, 'td', '', `${s.active ? 'lädt noch' : until(s)}${s.incomplete ? ' *' : ''}`);
+    add(tr, 'td', '', duration(s.end - s.start));
+    add(tr, 'td', '', energy(s.kwh));
+  }
+  const foot = add(add(table, 'tfoot'), 'tr');
+  add(foot, 'th', '', 'Summe').scope = 'row';
+  add(foot, 'td');
+  add(foot, 'td');
+  add(foot, 'td', '', energy(total));
 }
