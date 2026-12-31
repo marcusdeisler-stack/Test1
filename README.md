@@ -31,6 +31,7 @@ SENEC erlaubt laut Nutzerberichten 45.000 Abfragen im Monat. 70 s bleiben darunt
 ### Ansichten
 
 - `/` zeigt den Stromfluss auf dem Bild des Grundstücks, mit der Auswahl Aktuell, Heute und Historische Daten. Das Bild liegt als `public/garten.jpg` (1670 × 942) nur auf dem eigenen Gerät und wird nicht eingecheckt. Die Positionen der Karten und Leitungen stehen in `public/haus.js` unter `PLACES`.
+- In „Historische Daten“ lassen sich die PV-Anlagen einzeln abwählen. Das betrifft nur die Erzeugung, die Auswahl merkt sich der Browser.
 - `/kreise` zeigt die schlichte Ansicht ohne Bild.
 
 ### Verlauf

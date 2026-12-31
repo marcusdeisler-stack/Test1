@@ -122,8 +122,8 @@ function tiles(list) {
   }));
 }
 
-const energyTiles = (t) => tiles([
-  ['Erzeugung', kwh(sumPv(t))], ['Gesamtverbrauch', kwh(loadOf(t))],
+const energyTiles = (t, part = false) => tiles([
+  [part ? 'Erzeugung (Auswahl)' : 'Erzeugung', kwh(sumPv(t))], ['Gesamtverbrauch', kwh(loadOf(t))],
   ['Netzbezug', kwh(t.import)], ['Einspeisung', kwh(t.export)],
   ['Speicher geladen', kwh(t.charge)], ['Speicher entladen', kwh(t.discharge)],
   ['Wallbox', kwh(t.wallbox)], ['Autarkie', percent(autarky(t))],
@@ -168,6 +168,39 @@ let date = null; // angezeigter Zeitraum in "Historische Daten"
 let shown = 0; // verhindert, dass eine späte Antwort eine neuere Ansicht überschreibt
 let redraw = () => {};
 
+const SOURCES = ['shelly', 'ecoflow', 'senec'];
+const STORE = 'stromfluss-ausgeblendet';
+/** In "Historische Daten" abgewählte Anlagen, gemerkt je Browser. */
+const off = new Set();
+try {
+  for (const id of JSON.parse(localStorage.getItem(STORE)) ?? []) if (SOURCES.includes(id)) off.add(id);
+} catch { /* ohne Speicher gilt die Auswahl bis zum Neuladen */ }
+
+const pick = (item) => ({ ...item, pv: Object.fromEntries(Object.entries(item.pv).filter(([id]) => !off.has(id))) });
+
+function renderSources(totals) {
+  const box = $('sources');
+  if (!box.children.length) {
+    for (const id of SOURCES) {
+      const button = add(box, 'button');
+      button.type = 'button';
+      add(button, 'span', '', parts[id].name);
+      add(button, 'small');
+      button.addEventListener('click', () => {
+        if (!off.delete(id)) off.add(id);
+        try {
+          localStorage.setItem(STORE, JSON.stringify([...off]));
+        } catch { /* siehe oben */ }
+        refresh();
+      });
+    }
+  }
+  SOURCES.forEach((id, i) => {
+    box.children[i].setAttribute('aria-pressed', !off.has(id));
+    box.children[i].lastChild.textContent = kwh(totals.pv[id]);
+  });
+}
+
 async function showHistory() {
   const mine = ++shown;
   const today = view === 'heute';
@@ -176,7 +209,16 @@ async function showHistory() {
   const h = await loadHistory(today ? 'day' : range, today ? local : date);
   if (mine !== shown) return;
 
-  energyTiles(h.totals);
+  // Auswahl der Anlagen gilt nur in "Historische Daten"
+  const part = !today && off.size > 0;
+  if (!today) renderSources(h.totals);
+  if (part) {
+    h.items = h.items.map(pick);
+    h.totals = pick(h.totals);
+  }
+  $('sources-note').hidden = !part;
+  $('legend-pv').textContent = part ? 'Erzeugung (Auswahl)' : 'Erzeugung';
+  energyTiles(h.totals, part);
   if (today) renderEnergy(h.totals);
   const kind = today ? 'day' : range;
   const has = h.items.some((i) => i.sec > 0);
@@ -298,6 +340,8 @@ function switchView() {
   }
   parts.battery.bar.parentElement.hidden = view !== 'aktuell';
   const wallbox = view === 'wallbox';
+  $('sources').hidden = view !== 'historie';
+  $('sources-note').hidden = true;
   const picker = wallbox || view === 'historie';
   $('scene').hidden = picker;
   $('period').hidden = !picker;

@@ -165,3 +165,14 @@ h2 { margin: 0; font-size: 1rem; font-weight: 600; }
   #table.charging :is(th, td) { padding-left: 5px; }
   #table.charging :is(th, td):first-child { width: 2.8em; padding-left: 0; }
 }
+
+/* Anlagen in "Historische Daten" an- und abwählen */
+#sources { display: flex; flex-wrap: wrap; gap: 10px; }
+#sources[hidden] { display: none; }
+#sources button { display: flex; align-items: center; gap: 9px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: .9rem; cursor: pointer; }
+#sources button::before { content: "✓"; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: var(--pv); color: #10161b; font-size: .8rem; font-weight: 700; }
+#sources button[aria-pressed=false] { color: var(--muted); }
+#sources button[aria-pressed=false]::before { content: ""; background: none; box-shadow: inset 0 0 0 2px #46545f; }
+#sources small { color: var(--muted); font-size: .84rem; }
+#sources-note { margin: 0; color: var(--muted); font-size: .84rem; }
+@media (max-width: 760px) { #sources button { flex: 1 1 100%; } #sources small { margin-left: auto; } }

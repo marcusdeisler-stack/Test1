@@ -42,12 +42,14 @@
       <img src="/garten.jpg" width="1670" height="942" alt="">
       <svg id="lines" viewBox="0 0 1670 942" aria-hidden="true"></svg>
     </section>
+    <div id="sources" role="group" aria-label="Erzeugung anzeigen von" hidden></div>
+    <p id="sources-note" hidden>Die Auswahl gilt nur für die Erzeugung. Verbrauch, Netz, Speicher und Autarkie zeigen weiter das ganze Haus.</p>
     <dl id="tiles">
     </dl>
     <section id="chart-box" hidden>
       <header>
         <h2 id="chart-title"></h2>
-        <ul class="legend"><li class="pv">Erzeugung</li><li class="load">Verbrauch inkl. Wallbox</li></ul>
+        <ul class="legend"><li class="pv" id="legend-pv">Erzeugung</li><li class="load">Verbrauch inkl. Wallbox</li></ul>
       </header>
       <div id="chart"></div>
       <p id="empty" hidden>Für diesen Zeitraum gibt es noch keine Aufzeichnung.</p>
