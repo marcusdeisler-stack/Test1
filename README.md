@@ -84,6 +84,7 @@ Nicht genutzte Geräte mit `"enabled": false` abschalten.
 ## Grenzen
 
 - SENEC und EcoFlow kommen aus der Cloud und sind älter als der Shelly-Wert. Bei schnellen Lastwechseln weicht der Hausverbrauch bis zur nächsten Abfrage ab.
+- Der STREAM Mikrowechselrichter liefert über den HTTP-Abruf keine Werte. Die App empfängt dann seine laufenden Meldungen (MQTT, Port 8883 nach außen). Ohne geöffnete EcoFlow-App kommen sie laut Nutzerberichten nur etwa alle 15 Minuten.
 - Fehlt eine Quelle, zeigt die App beim Hausverbrauch „–“ statt einer falschen Zahl.
 - Die Seite hat keine Anmeldung. Nicht per Portfreigabe ins Internet stellen, für unterwegs ein VPN nutzen.
 - Die App liest nur, sie steuert nichts.

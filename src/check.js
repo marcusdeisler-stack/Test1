@@ -21,3 +21,4 @@ for (const [id, cfg] of Object.entries(config.devices)) {
     process.exitCode = 1;
   }
 }
+process.exit(); // offene Datenströme nicht abwarten

@@ -142,7 +142,7 @@ function renderStatus(s) {
   warn(s.warnings);
   $('devices').replaceChildren(...s.devices.map((d) => {
     const li = document.createElement('li');
-    const age = d.ageSeconds === null ? 'noch keine Daten' : `vor ${d.ageSeconds} s`;
+    const age = d.ageSeconds === null ? 'noch keine Daten' : d.ageSeconds < 120 ? `vor ${d.ageSeconds} s` : `vor ${Math.round(d.ageSeconds / 60)} min`;
     li.append(d.ok ? '✓ ' : '⚠ ');
     add(li, 'strong', '', d.name);
     li.append(` ${[age, d.note, d.error].filter(Boolean).join(' · ')}`);

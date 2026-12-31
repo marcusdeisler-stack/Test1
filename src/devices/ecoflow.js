@@ -1,5 +1,6 @@
-import { createHmac, randomInt } from 'node:crypto';
+import { createHash, createHmac, randomInt } from 'node:crypto';
 import { getJson, num } from '../http.js';
+import { subscribe } from '../mqtt.js';
 
 /** EcoFlow-Signatur: sortierte Parameter + accessKey/nonce/timestamp, HMAC-SHA256. */
 export function signHeaders(params, { accessKey, secretKey }, nonce, timestamp) {
@@ -57,7 +58,83 @@ export async function fetchRaw(cfg) {
     const main = await call(cfg, '/iot-open/sign/device/system/main/sn', { sn: device.sn }).catch(() => null);
     if (main?.sn && main.sn !== device.sn) quota = { ...quota, ...await ask(main.sn) };
   }
+  // Manche Modelle (STREAM Mikrowechselrichter) liefern hier nichts, sondern melden nur per MQTT.
+  if (!Object.keys(quota ?? {}).length) return readFeed(cfg, device.sn);
   return { online: true, quota };
+}
+
+/**
+ * Laufende Meldungen des Geräts. Ohne geöffnete EcoFlow-App kommen sie laut
+ * Nutzerberichten nur etwa alle 15 Minuten, daher gelten sie länger als andere Werte.
+ */
+const FEED_MAX_AGE_MS = 35 * 60_000;
+const RETRY_MS = [30_000, 60_000, 300_000, 600_000];
+const feeds = new Map();
+
+/** Meldungen kommen flach oder in params/param/data verpackt. */
+export function unwrap(payload) {
+  let body;
+  try {
+    body = JSON.parse(payload);
+  } catch {
+    return {};
+  }
+  const inner = body?.params ?? body?.param ?? body?.data ?? body;
+  return inner && typeof inner === 'object' && !Array.isArray(inner) ? inner : {};
+}
+
+async function openFeed(cfg, sn, feed) {
+  feed.busy = true;
+  const failed = (err) => {
+    feed.busy = false;
+    feed.ready = false;
+    feed.error = err.message;
+    feed.retryAt = Date.now() + RETRY_MS[Math.min(feed.failures, RETRY_MS.length - 1)];
+    feed.failures += 1;
+    console.error(`[ecoflow] Datenstrom: ${err.message}`);
+  };
+  try {
+    const c = await call(cfg, '/iot-open/sign/certification');
+    subscribe({
+      host: c.url,
+      port: Number(c.port),
+      secure: c.protocol !== 'mqtt',
+      username: c.certificateAccount,
+      password: c.certificatePassword,
+      // gleichbleibend, damit ein Neustart keine weitere Kennung verbraucht
+      clientId: `stromfluss-${createHash('sha256').update(cfg.accessKey + sn).digest('hex').slice(0, 12)}`,
+      topics: [`/open/${c.certificateAccount}/${sn}/quota`],
+      onReady: () => {
+        feed.ready = true;
+        feed.error = null;
+        feed.failures = 0;
+        console.log('[ecoflow] Datenstrom verbunden');
+      },
+      onMessage: (_topic, payload) => {
+        const values = unwrap(payload.toString());
+        if (!Object.keys(values).length) return;
+        // Es werden teils nur geänderte Felder gemeldet, daher sammeln
+        Object.assign(feed.quota, values);
+        if (Object.keys(values).some((k) => /pow|pv|watt/i.test(k))) feed.measuredAt = Date.now();
+      },
+      onClose: failed,
+    });
+  } catch (err) {
+    failed(err);
+  }
+}
+
+async function readFeed(cfg, sn) {
+  const key = `${cfg.accessKey}/${sn}`;
+  if (!feeds.has(key)) feeds.set(key, { quota: {}, measuredAt: null, error: null, busy: false, ready: false, retryAt: 0, failures: 0 });
+  const feed = feeds.get(key);
+  if (!feed.busy && Date.now() >= feed.retryAt) await openFeed(cfg, sn, feed);
+  if (feed.measuredAt) {
+    return { online: true, quota: feed.quota, measuredAt: feed.measuredAt, maxAgeMs: FEED_MAX_AGE_MS };
+  }
+  if (feed.error) throw new Error(`Datenstrom von EcoFlow: ${feed.error}`);
+  throw new Error(!feed.ready ? 'Datenstrom wird aufgebaut'
+    : 'verbunden, warte auf die erste Meldung des Wechselrichters (bis zu 20 Minuten, schneller mit geöffneter EcoFlow-App)');
 }
 
 const sum = (values) => {
