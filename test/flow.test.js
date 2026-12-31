@@ -139,3 +139,36 @@ test('Konfiguration: Pflichtfelder und Mindestintervall', () => {
   assert.equal(c.devices.senec.intervalSeconds, 60);
   assert.equal(c.devices.shelly, undefined);
 });
+
+test('EcoFlow: Wechselrichter in der Geräteliste finden', () => {
+  const stream = { sn: 'BK51ZE1B2H4H0029', deviceName: 'Balkon' };
+  const plug = { sn: 'HW52ZDH4SF000001', deviceName: 'Steckdose' };
+  assert.equal(ecoflow.findDevice([plug, stream], ''), stream);
+  assert.equal(ecoflow.findDevice([plug, stream], ' bk51ze1b2h4h0029 '), stream);
+  assert.throws(() => ecoflow.findDevice([plug, stream], 'BK51X'), (e) => /Balkon \(BK51…0029\)/.test(e.message) && !e.message.includes(stream.sn));
+  assert.throws(() => ecoflow.findDevice([stream, { sn: 'BK11AAAA00000002' }], ''), /Bitte Seriennummer/);
+  assert.throws(() => ecoflow.findDevice([], ''), /keine Geräte/);
+  assert.deepEqual(ecoflow.parse({ online: true, quota: { '20_1.pv1InputWatts': 1200, '20_1.pv2InputWatts': 800 } }), { pv: 200 });
+});
+
+test('EcoFlow: Abfrage nutzt das Hauptgerät', async (t) => {
+  const { createServer } = await import('node:http');
+  let mainFails = false;
+  const asked = [];
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    asked.push(url.pathname + url.search);
+    const ok = (data) => res.end(JSON.stringify({ code: '0', data }));
+    if (url.pathname.endsWith('/list')) return ok([{ sn: 'BK51A', online: 1 }]);
+    if (url.pathname.endsWith('/main/sn')) return mainFails ? res.end('{"code":"1006","message":"x"}') : ok({ sn: 'BK31B' });
+    return ok({ powGetPvSum: 321 });
+  });
+  await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
+  t.after(() => server.close());
+  const cfg = { accessKey: 'a', secretKey: 's', serial: '', baseUrl: `http://127.0.0.1:${server.address().port}` };
+  assert.deepEqual(ecoflow.parse(await ecoflow.fetchRaw(cfg)), { pv: 321 });
+  assert.match(asked.at(-1), /quota\/all\?sn=BK31B/);
+  mainFails = true;
+  await ecoflow.fetchRaw(cfg);
+  assert.match(asked.at(-1), /quota\/all\?sn=BK51A/);
+});

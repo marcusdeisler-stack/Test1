@@ -21,13 +21,42 @@ async function call(cfg, path, params = {}) {
   return body.data;
 }
 
+const clean = (sn) => String(sn ?? '').trim().toUpperCase();
+/** Seriennummer nur angedeutet, weil die Meldung auf der Seite erscheint. */
+const mask = (sn) => `${sn.slice(0, 4)}…${sn.slice(-4)}`;
+
+/**
+ * Sucht den Wechselrichter in der Geräteliste. Ohne Seriennummer in der
+ * config.json wird er selbst gefunden (STREAM beginnt mit BK, PowerStream mit HW51).
+ */
+export function findDevice(devices, serial) {
+  const list = (Array.isArray(devices) ? devices : []).filter((d) => d?.sn);
+  if (!list.length) {
+    throw new Error('In diesem Entwicklerkonto sind keine Geräte. Ist es dasselbe Konto wie in der EcoFlow-App?');
+  }
+  const wanted = clean(serial);
+  const names = list.map((d) => `${d.deviceName || d.productName || 'Gerät'} (${mask(clean(d.sn))})`).join(', ');
+  if (wanted) {
+    const device = list.find((d) => clean(d.sn) === wanted);
+    if (!device) throw new Error(`Seriennummer nicht gefunden. In diesem Konto: ${names}`);
+    return device;
+  }
+  const inverters = list.filter((d) => /^(BK|HW51)/.test(clean(d.sn)));
+  if (inverters.length === 1) return inverters[0];
+  throw new Error(`Bitte Seriennummer eintragen. In diesem Konto: ${names}`);
+}
+
 export async function fetchRaw(cfg) {
-  const devices = await call(cfg, '/iot-open/sign/device/list');
-  const device = Array.isArray(devices) ? devices.find((d) => d.sn === cfg.serial) : undefined;
-  if (!device) throw new Error('Seriennummer ist mit diesem Entwicklerkonto nicht verknüpft');
+  const device = findDevice(await call(cfg, '/iot-open/sign/device/list'), cfg.serial);
   // Offline (z. B. nachts) würde quota/all nur veraltete Werte liefern.
   if (num(device.online) === 0) return { online: false };
-  const quota = await call(cfg, '/iot-open/sign/device/quota/all', { sn: cfg.serial });
+  let { sn } = device;
+  if (clean(sn).startsWith('BK')) {
+    // STREAM: Werte gibt es laut EcoFlow beim Hauptgerät des Systems
+    const main = await call(cfg, '/iot-open/sign/device/system/main/sn', { sn }).catch(() => null);
+    if (main?.sn) sn = main.sn;
+  }
+  const quota = await call(cfg, '/iot-open/sign/device/quota/all', { sn });
   return { online: true, quota };
 }
 
@@ -39,6 +68,11 @@ export function parse({ online, quota }, cfg = {}) {
   if (pv === null) {
     const strings = [q.powGetPv, q.powGetPv2, q.powGetPv3, q.powGetPv4].map(num).filter((v) => v !== null);
     if (strings.length) pv = strings.reduce((a, b) => a + b, 0);
+  }
+  if (pv === null) {
+    // PowerStream meldet in Zehntel Watt
+    const inputs = [q['20_1.pv1InputWatts'], q['20_1.pv2InputWatts']].map(num).filter((v) => v !== null);
+    if (inputs.length) pv = inputs.reduce((a, b) => a + b, 0) / 10;
   }
   if (pv === null) throw new Error('keine PV-Werte in der Antwort, "npm run check" zeigt die Rohdaten');
 
@@ -54,6 +88,6 @@ export function parse({ online, quota }, cfg = {}) {
 }
 
 export function validate(cfg) {
-  const missing = ['accessKey', 'secretKey', 'serial'].filter((k) => !cfg[k]);
+  const missing = ['accessKey', 'secretKey'].filter((k) => !cfg[k]);
   return missing.length ? `${missing.join(', ')} fehlt` : null;
 }

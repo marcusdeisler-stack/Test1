@@ -23,7 +23,7 @@ Die App muss auf einem Rechner **im Heimnetz** laufen (Raspberry Pi, NAS, PC), w
 | Gerät | Zugang | Takt |
 |---|---|---|
 | Shelly | lokale IP-Adresse; die Anmeldung am Gerät muss ausgeschaltet sein | 5 s |
-| EcoFlow | Access Key und Secret Key vom EcoFlow-Entwicklerportal (developer-eu.ecoflow.com), Seriennummer aus der App (bei mehreren STREAM-Geräten die des Hauptgeräts) | 30 s |
+| EcoFlow | Access Key und Secret Key vom EcoFlow-Entwicklerportal (developer-eu.ecoflow.com), Seriennummer nur bei mehreren Wechselrichtern nötig, sonst leer lassen | 30 s |
 | SENEC P4 | kostenloses Abo „SENEC.Connect“ auf developer.senec.com, Schlüssel aus dem Profil | 70 s |
 
 SENEC erlaubt laut Nutzerberichten 45.000 Abfragen im Monat. 70 s bleiben darunter, solange nichts anderes denselben Schlüssel nutzt.
