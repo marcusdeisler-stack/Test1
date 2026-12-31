@@ -105,7 +105,7 @@ test('EcoFlow: Signatur und Werte', () => {
     { pv: 500 },
   );
   assert.equal(ecoflow.parse({ online: false }).pv, 0);
-  assert.throws(() => ecoflow.parse({ online: true, quota: {} }), /PV-Werte/);
+  assert.throws(() => ecoflow.parse({ online: true, quota: {} }), /leere Antwort/);
 });
 
 test('SENEC: Schreibweisen der Felder', () => {
@@ -161,7 +161,7 @@ test('EcoFlow: Abfrage nutzt das Hauptgerät', async (t) => {
     const ok = (data) => res.end(JSON.stringify({ code: '0', data }));
     if (url.pathname.endsWith('/list')) return ok([{ sn: 'BK51A', online: 1 }]);
     if (url.pathname.endsWith('/main/sn')) return mainFails ? res.end('{"code":"1006","message":"x"}') : ok({ sn: 'BK31B' });
-    return ok({ powGetPvSum: 321 });
+    return ok(url.search.includes('BK31B') || mainFails ? { powGetPvSum: 321 } : { relay2Onoff: true });
   });
   await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
   t.after(() => server.close());
@@ -171,4 +171,8 @@ test('EcoFlow: Abfrage nutzt das Hauptgerät', async (t) => {
   mainFails = true;
   await ecoflow.fetchRaw(cfg);
   assert.match(asked.at(-1), /quota\/all\?sn=BK51A/);
+  assert.deepEqual(ecoflow.parse({ online: true, quota: { gridConnectionPower: -519 } }), { pv: 519, note: 'aus Einspeiseleistung' });
+  assert.deepEqual(ecoflow.parse({ online: true, quota: { powGetPv: 0, powGetPv2: 0, gridConnectionPower: 3 } }), { pv: 0 });
+  assert.throws(() => ecoflow.parse({ online: true, quota: { gridConnectionPower: 5 } }, { hasBattery: true }), /keine PV-Werte/);
+  assert.throws(() => ecoflow.parse({ online: true, quota: { mpptPow: 7, devSn: 'BK51GEHEIM' } }), (e) => /mpptPow=7/.test(e.message) && !e.message.includes('GEHEIM'));
 });

@@ -50,33 +50,52 @@ export async function fetchRaw(cfg) {
   const device = findDevice(await call(cfg, '/iot-open/sign/device/list'), cfg.serial);
   // Offline (z. B. nachts) würde quota/all nur veraltete Werte liefern.
   if (num(device.online) === 0) return { online: false };
-  let { sn } = device;
-  if (clean(sn).startsWith('BK')) {
-    // STREAM: Werte gibt es laut EcoFlow beim Hauptgerät des Systems
-    const main = await call(cfg, '/iot-open/sign/device/system/main/sn', { sn }).catch(() => null);
-    if (main?.sn) sn = main.sn;
+  const ask = (sn) => call(cfg, '/iot-open/sign/device/quota/all', { sn });
+  let quota = await ask(device.sn);
+  if (clean(device.sn).startsWith('BK') && pvOf(quota) === null) {
+    // STREAM: im Verbund stehen die Werte beim Hauptgerät
+    const main = await call(cfg, '/iot-open/sign/device/system/main/sn', { sn: device.sn }).catch(() => null);
+    if (main?.sn && main.sn !== device.sn) quota = { ...quota, ...await ask(main.sn) };
   }
-  const quota = await call(cfg, '/iot-open/sign/device/quota/all', { sn });
   return { online: true, quota };
+}
+
+const sum = (values) => {
+  const known = values.map(num).filter((v) => v !== null);
+  return known.length ? known.reduce((a, b) => a + b, 0) : null;
+};
+
+/** PV-Leistung in Watt oder null. */
+function pvOf(quota) {
+  const q = quota ?? {};
+  const tenths = sum([q['20_1.pv1InputWatts'], q['20_1.pv2InputWatts']]); // PowerStream: Zehntel Watt
+  return num(q.powGetPvSum) ?? sum([q.powGetPv, q.powGetPv2, q.powGetPv3, q.powGetPv4])
+    ?? (tenths === null ? null : tenths / 10);
+}
+
+/** Nur Zahlenfelder zu Leistung und PV, ohne Seriennummern. */
+function describe(q) {
+  const keys = Object.keys(q);
+  if (!keys.length) return 'EcoFlow liefert für das Gerät keine Daten (leere Antwort)';
+  const useful = keys.filter((k) => /pv|pow|watt/i.test(k) && num(q[k]) !== null).slice(0, 25);
+  const shown = useful.length ? useful.map((k) => `${k}=${q[k]}`) : keys.filter((k) => !/sn/i.test(k)).slice(0, 25);
+  return `keine PV-Werte in der Antwort. ${keys.length} Felder, darunter: ${shown.join(', ')}`;
 }
 
 export function parse({ online, quota }, cfg = {}) {
   if (!online) return { pv: 0, note: 'offline, PV mit 0 W gerechnet' };
   const q = quota ?? {};
 
-  let pv = num(q.powGetPvSum);
-  if (pv === null) {
-    const strings = [q.powGetPv, q.powGetPv2, q.powGetPv3, q.powGetPv4].map(num).filter((v) => v !== null);
-    if (strings.length) pv = strings.reduce((a, b) => a + b, 0);
+  let pv = pvOf(q);
+  let note;
+  if (pv === null && !cfg.hasBattery && num(q.gridConnectionPower) !== null) {
+    // Ohne Akku kommt alles Eingespeiste von den Modulen; das Vorzeichen ist je Modell verschieden
+    pv = Math.abs(num(q.gridConnectionPower));
+    note = 'aus Einspeiseleistung';
   }
-  if (pv === null) {
-    // PowerStream meldet in Zehntel Watt
-    const inputs = [q['20_1.pv1InputWatts'], q['20_1.pv2InputWatts']].map(num).filter((v) => v !== null);
-    if (inputs.length) pv = inputs.reduce((a, b) => a + b, 0) / 10;
-  }
-  if (pv === null) throw new Error('keine PV-Werte in der Antwort, "npm run check" zeigt die Rohdaten');
+  if (pv === null) throw new Error(describe(q));
 
-  const result = { pv: Math.max(0, pv) };
+  const result = { pv: Math.max(0, pv), ...(note && { note }) };
   // Modelle ohne Akku können trotzdem Akkufelder mit 0 melden, daher per Einstellung.
   // positiv = lädt, negativ = entlädt.
   if (cfg.hasBattery) {
