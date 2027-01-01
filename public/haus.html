@@ -54,6 +54,22 @@
       <div id="chart"></div>
       <p id="empty" hidden>Für diesen Zeitraum gibt es noch keine Aufzeichnung.</p>
     </section>
+    <section id="yield" hidden>
+      <h2>Ertrag je kWp</h2>
+      <p class="note">So viel hat jede Anlage im gewählten Zeitraum pro Kilowatt Modulleistung erzeugt.</p>
+      <ul id="yield-rows"></ul>
+      <p id="yield-gaps" class="note" hidden></p>
+      <details id="plants">
+        <summary>Modulleistung eintragen</summary>
+        <form id="plants-form">
+          <label>BKW Shelly, kWp <input name="shelly" inputmode="decimal" placeholder="z. B. 0,86"></label>
+          <label>BKW EcoFlow, kWp <input name="ecoflow" inputmode="decimal" placeholder="z. B. 0,86"></label>
+          <label>PV SENEC, kWp <input name="senec" inputmode="decimal" placeholder="z. B. 9,8"></label>
+          <button type="submit" class="button">Speichern</button>
+        </form>
+        <p class="note">Gemeint ist die Leistung aller Module zusammen, nicht die des Wechselrichters. 430 Wp sind 0,43 kWp.</p>
+      </details>
+    </section>
     <p id="hint" hidden>Energie berechnet aus der gemeldeten Leistung der Wallbox, kein geeichter Messwert.</p>
     <details id="meter" hidden>
       <summary>Virtueller Zählerstand</summary>

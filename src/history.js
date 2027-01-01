@@ -21,6 +21,10 @@ const empty = (extra) => ({ ...extra, pv: {}, ...Object.fromEntries(SUMS.map((k)
 function addTo(target, source) {
   for (const k of SUMS) target[k] += source[k] ?? 0;
   for (const [id, wh] of Object.entries(source.pv)) target.pv[id] = (target.pv[id] ?? 0) + wh;
+  // slots: Anzahl der 5-Minuten-Abschnitte mit Werten je Anlage, zeigt lückenhafte Aufzeichnung
+  target.slots ??= {};
+  const slots = source.t === undefined ? source.slots ?? {} : Object.fromEntries(Object.keys(source.pv).map((id) => [id, 1]));
+  for (const [id, n] of Object.entries(slots)) target.slots[id] = (target.slots[id] ?? 0) + n;
   return target;
 }
 

@@ -201,6 +201,40 @@ function renderSources(totals) {
   });
 }
 
+/** Erzeugung je kWp, damit verschieden große Anlagen vergleichbar sind. */
+function renderYield(totals, kwp) {
+  const rows = SOURCES.filter((id) => !off.has(id)).map((id) => {
+    const wh = totals.pv[id] ?? null;
+    return { name: parts[id].name, wh, size: kwp[id] ?? null, value: wh !== null && kwp[id] ? wh / 1000 / kwp[id] : null };
+  });
+  if (rows.length > 1 && rows.every((r) => r.value !== null)) {
+    const wh = rows.reduce((a, r) => a + r.wh, 0);
+    const size = rows.reduce((a, r) => a + r.size, 0);
+    rows.push({ name: 'Zusammen', wh, size, value: wh / 1000 / size, all: true });
+  }
+  const max = Math.max(...rows.map((r) => r.value ?? 0), 0);
+  const list = $('yield-rows');
+  list.replaceChildren();
+  if (!rows.length) add(list, 'li', 'note', 'Keine Anlage ausgewählt.');
+  for (const r of rows) {
+    const li = add(list, 'li', r.all ? 'all' : '');
+    const name = add(li, 'div', 'who', r.name);
+    add(name, 'small', '', `${r.size === null ? 'Modulleistung fehlt' : `${r.size.toLocaleString('de-DE', { maximumFractionDigits: 3 })} kWp`} · ${kwh(r.wh)}`);
+    add(add(li, 'div', 'track'), 'i').style.width = max > 0 ? `${((r.value ?? 0) / max) * 100}%` : '0';
+    add(li, 'strong', '', r.value === null ? '–' : `${nf(r.value, r.value >= 100 ? 0 : r.value >= 10 ? 1 : 2)} kWh/kWp`);
+  }
+  // Anlagen mit deutlich kürzerer Aufzeichnung nicht stillschweigend vergleichen
+  const slots = totals.slots ?? {};
+  const most = Math.max(...Object.values(slots), 0);
+  const gaps = SOURCES.filter((id) => !off.has(id) && most > 0 && (slots[id] ?? 0) / most < 0.9);
+  $('yield-gaps').hidden = !gaps.length;
+  $('yield-gaps').textContent = gaps.length ? `Vergleich eingeschränkt: ${gaps
+    .map((id) => `${parts[id].name} hat nur für ${percent((slots[id] ?? 0) / most)} der aufgezeichneten Zeit Werte`).join(', ')}.` : '';
+  if (!$('plants').open) {
+    for (const input of $('plants-form').querySelectorAll('input')) input.value = kwp[input.name]?.toLocaleString('de-DE', { maximumFractionDigits: 3 }) ?? '';
+  }
+}
+
 async function showHistory() {
   const mine = ++shown;
   const today = view === 'heute';
@@ -240,6 +274,8 @@ async function showHistory() {
 
   if (today) return;
   renderPeriod(h);
+  $('yield').hidden = !has;
+  if (has) renderYield(h.totals, h.kwp ?? {});
   $('table-box').hidden = !has;
   historyTable($('table'), range, h.items, open);
 }
@@ -265,7 +301,7 @@ async function showCharging() {
   $('hint').textContent = `Energie berechnet aus der gemeldeten Leistung der Wallbox, kein geeichter Messwert.${
     c.items.some((s) => s.incomplete) ? ' * Zeitweise fehlten Messwerte, die tatsächliche Energie kann höher sein.' : ''}`;
   $('pdf').href = `/api/charging.pdf?${new URLSearchParams({ range, date })}`;
-  chargingTable($('table'), c, (id, value) => change('private', { id, private: value }));
+  chargingTable($('table'), c, (id, value) => change('charging/private', { id, private: value }));
   // Offenes Formular nicht unter den Fingern verändern
   if ($('meter').open) return;
   const at = $('meter-at');
@@ -279,7 +315,7 @@ async function showCharging() {
 /** Änderung speichern und die Ansicht neu laden. */
 async function change(what, body) {
   try {
-    const res = await fetch(`/api/charging/${what}`, {
+    const res = await fetch(`/api/${what}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(await res.text());
@@ -289,14 +325,28 @@ async function change(what, body) {
   await refresh();
 }
 
+/** Deutsche Schreibweise: Punkt trennt Tausender, Komma die Nachkommastellen. Leer wird null. */
+function number(input) {
+  const text = input.trim();
+  return text ? Number(text.includes(',') ? text.replaceAll('.', '').replace(',', '.') : text) : null;
+}
+
+$('plants-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const values = Object.fromEntries([...new FormData(e.target)].map(([id, text]) => [id, number(text)]));
+  if (Object.values(values).some((v) => v !== null && !(v > 0 && v <= 100))) {
+    return alert('Bitte die Leistung in kWp eingeben, zum Beispiel 0,86 für zwei Module mit je 430 Wp');
+  }
+  $('plants').open = false;
+  await change('plants', values);
+});
+
 $('meter-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  // Deutsche Schreibweise: Punkt trennt Tausender, Komma die Nachkommastellen
-  const text = $('meter-kwh').value.trim();
-  const kwhValue = Number(text.includes(',') ? text.replaceAll('.', '').replace(',', '.') : text);
-  if (!text || !Number.isFinite(kwhValue) || kwhValue < 0) return alert('Bitte eine Zahl eingeben, zum Beispiel 525,3');
+  const kwhValue = number($('meter-kwh').value);
+  if (kwhValue === null || !(kwhValue >= 0)) return alert('Bitte eine Zahl eingeben, zum Beispiel 525,3');
   $('meter').open = false;
-  await change('meter', { kwh: kwhValue, id: $('meter-at').value || null });
+  await change('charging/meter', { kwh: kwhValue, id: $('meter-at').value || null });
 });
 
 /** Zeitraumwahl, gemeinsam für Historische Daten und Wallbox. */
@@ -341,6 +391,7 @@ function switchView() {
   parts.battery.bar.parentElement.hidden = view !== 'aktuell';
   const wallbox = view === 'wallbox';
   $('sources').hidden = view !== 'historie';
+  $('yield').hidden = true;
   $('sources-note').hidden = true;
   const picker = wallbox || view === 'historie';
   $('scene').hidden = picker;

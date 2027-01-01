@@ -8,6 +8,7 @@ import { demoDevices, fillDemo } from './demo.js';
 import { History } from './history.js';
 import { Charging } from './charging.js';
 import { chargingPdf } from './report.js';
+import { Plants } from './plants.js';
 
 const FILES = {
   '/kreise': ['index.html', 'text/html; charset=utf-8'],
@@ -41,6 +42,7 @@ const historyDir = process.env.HISTORY_DIR
   ?? (process.env.DATA_DIR ? `${process.env.RELEASES_DIR ?? '/releases'}/history` : fileURLToPath(new URL('history', dataDir)));
 const history = new History(demo ? null : historyDir);
 const charging = new Charging(demo ? null : historyDir);
+const plants = new Plants(demo ? null : historyDir, demo ? { shelly: 0.86, ecoflow: 0.9, senec: 9.8 } : {});
 if (demo) {
   fillDemo([history, charging], Date.now());
 } else {
@@ -95,7 +97,7 @@ createServer(async (req, res) => {
     }
     if (!body) return res.writeHead(400).end('Ungültiger Zeitraum');
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    return res.end(JSON.stringify(body));
+    return res.end(JSON.stringify({ ...body, kwp: plants.kwp }));
   }
   if (req.method === 'POST') {
     let ok = false;
@@ -103,14 +105,16 @@ createServer(async (req, res) => {
       const body = await readJson(req);
       if (path === '/api/charging/private') ok = charging.setPrivate(body.id, body.private);
       if (path === '/api/charging/meter') ok = charging.setMeter(body.kwh, body.id ?? null);
+      if (path === '/api/plants') ok = plants.set(body);
     } catch {
       return res.writeHead(400).end('Ungültige Anfrage');
     }
     if (!ok) return res.writeHead(400).end('Ungültige Angabe');
     try {
-      charging.flush();
+      if (path === '/api/plants') plants.flush();
+      else charging.flush();
     } catch (err) {
-      console.error(`[wallbox] Speichern fehlgeschlagen: ${err.message}`);
+      console.error(`[server] Speichern fehlgeschlagen: ${err.message}`);
       return res.writeHead(500).end('Speichern fehlgeschlagen');
     }
     return res.writeHead(204).end();

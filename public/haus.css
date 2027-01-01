@@ -147,9 +147,9 @@ h2 { margin: 0; font-size: 1rem; font-weight: 600; }
 .button { border: 0; font-family: inherit; cursor: pointer; }
 #meter { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: .9rem; }
 #meter summary { cursor: pointer; font-weight: 600; }
-#meter-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; margin: 12px 0 8px; }
-#meter-form label { display: grid; gap: 4px; color: var(--muted); font-size: .84rem; }
-#meter-form :is(input, select) { height: 38px; padding: 0 10px; border: 1px solid #46545f; border-radius: 8px; background: var(--page); color: var(--text); font: inherit; font-size: 1rem; max-width: 100%; }
+#plants-form, #meter-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; margin: 12px 0 8px; }
+#plants-form label, #meter-form label { display: grid; gap: 4px; color: var(--muted); font-size: .84rem; }
+:is(#plants-form, #meter-form) :is(input, select) { height: 38px; padding: 0 10px; border: 1px solid #46545f; border-radius: 8px; background: var(--page); color: var(--text); font: inherit; font-size: 1rem; max-width: 100%; }
 #meter-note { margin: 0; color: var(--muted); font-size: .84rem; }
 #table small { display: block; color: var(--muted); font-size: .86em; }
 #table.charging :is(th, td):nth-child(2) { text-align: left; }
@@ -176,3 +176,23 @@ h2 { margin: 0; font-size: 1rem; font-weight: 600; }
 #sources small { color: var(--muted); font-size: .84rem; }
 #sources-note { margin: 0; color: var(--muted); font-size: .84rem; }
 @media (max-width: 760px) { #sources button { flex: 1 1 100%; } #sources small { margin-left: auto; } }
+
+/* Ertrag je kWp */
+#yield { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+#yield h2 { margin: 0; font-size: 1rem; }
+.note { margin: 4px 0 0; color: var(--muted); font-size: .84rem; }
+#yield-rows { display: grid; gap: 12px; margin: 14px 0; padding: 0; list-style: none; }
+#yield-rows li:not(.note) { display: grid; grid-template-columns: 200px 1fr 130px; align-items: center; gap: 14px; }
+#yield-rows small { display: block; color: var(--muted); font-size: .84rem; }
+#yield-rows strong { text-align: right; }
+#yield-rows .all { padding-top: 12px; border-top: 1px solid var(--line); }
+.track { height: 14px; }
+.track i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--pv); }
+.all .track i { background: #8fa3b3; }
+#plants { margin-top: 12px; font-size: .9rem; }
+#plants summary { cursor: pointer; font-weight: 600; }
+#plants-form input { width: 150px; }
+@media (max-width: 760px) {
+  #yield-rows li:not(.note) { grid-template-columns: 1fr auto; gap: 6px 12px; }
+  #yield-rows .track { grid-column: 1 / -1; grid-row: 2; }
+}
